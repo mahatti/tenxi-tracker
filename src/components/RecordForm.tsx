@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Circle, CircleCheck, Moon, PenLine, Plus, Save, Sun } from "lucide-react";
+import { Circle, CircleCheck, LoaderCircle, Moon, PenLine, Plus, Save, Sun } from "lucide-react";
 import { type BPRecord, type Session, classifyBloodPressure, todayString } from "@/lib/bp";
 
 export interface FormValues {
@@ -77,11 +77,13 @@ function NumberField({
 export default function RecordForm({
   records,
   editing,
+  busy = false,
   onSubmit,
   onCancelEdit,
 }: {
   records: BPRecord[];
   editing: BPRecord | null;
+  busy?: boolean;
   onSubmit: (values: FormValues) => void;
   onCancelEdit: () => void;
 }) {
@@ -269,9 +271,10 @@ export default function RecordForm({
 
         <button
           type="submit"
-          className="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-medical-600 hover:bg-medical-700 active:scale-[0.99] shadow-md shadow-medical-600/20 transition flex items-center justify-center gap-2"
+          disabled={busy}
+          className="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-medical-600 hover:bg-medical-700 active:scale-[0.99] disabled:opacity-60 shadow-md shadow-medical-600/20 transition flex items-center justify-center gap-2"
         >
-          <Save className="w-4 h-4" />
+          {busy ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {editing ? "Simpan Perubahan" : "Simpan Pengukuran"}
         </button>
       </form>

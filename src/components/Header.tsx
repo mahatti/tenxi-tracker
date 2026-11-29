@@ -1,6 +1,16 @@
-import { FileSpreadsheet, HeartPulse, Info } from "lucide-react";
+import { FileSpreadsheet, HeartPulse, Info, LogOut } from "lucide-react";
 
-export default function Header({ onInfo, onExport }: { onInfo: () => void; onExport: () => void }) {
+export default function Header({
+  onInfo,
+  onExport,
+  email,
+  onSignOut,
+}: {
+  onInfo: () => void;
+  onExport: () => void;
+  email?: string;
+  onSignOut: () => void;
+}) {
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
@@ -34,6 +44,14 @@ export default function Header({ onInfo, onExport }: { onInfo: () => void; onExp
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Export Excel (.xlsx)</span>
+          </button>
+          <button
+            onClick={onSignOut}
+            title={email ? `Keluar (${email})` : "Keluar"}
+            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5"
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="hidden lg:inline max-w-[160px] truncate">{email ?? "Keluar"}</span>
           </button>
         </div>
       </div>

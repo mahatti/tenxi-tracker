@@ -24,15 +24,26 @@ npm start
 - Tabel riwayat dengan pencarian, edit, dan hapus
 - Export Excel (.xlsx), Backup/Restore JSON
 
-## Penyimpanan data
+## Database (Supabase)
 
-Semua data disimpan di `localStorage` browser (kunci `tensitrack_records_v1`), tidak dikirim ke server.
-Data hanya ada di browser & perangkat tempat dicatat — gunakan **Backup** untuk menyimpan atau memindahkan data.
-Kunci yang sama dengan versi HTML lama (`legacy/index.html`), jadi data lama di origin yang sama tetap terbaca.
+Data disimpan di tabel `readings` pada Supabase (Postgres) dan hanya bisa dibaca pemiliknya (Row Level Security).
+
+1. Supabase Dashboard → **SQL Editor** → jalankan isi `supabase/schema.sql`.
+2. Salin `.env.example` menjadi `.env.local`, isi `NEXT_PUBLIC_SUPABASE_URL` dan
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Project Settings → API Keys). Jangan pakai secret/service_role key.
+3. Authentication → URL Configuration: pastikan **Site URL** / Redirect URLs berisi alamat aplikasi
+   (mis. `http://localhost:3000` dan domain produksi) agar link konfirmasi email berfungsi.
+4. `npm run dev`, lalu daftar akun.
+
+Catatan lama dari versi tanpa server (localStorage, kunci `tensitrack_records_v1`) akan ditawarkan untuk diimpor
+ke akun saat pertama kali masuk dari browser yang sama.
 
 ## Struktur
 
 - `src/lib/bp.ts` — tipe data, klasifikasi, format tanggal, data contoh
-- `src/lib/store.ts` — penyimpanan localStorage (`useRecords`, `setRecords`)
+- `src/lib/supabase.ts` — klien Supabase
+- `src/lib/store.ts` — baca/tulis tabel `readings` (`useReadings`), impor data lama
+- `src/components/AuthGate.tsx`, `AuthScreen.tsx` — login/daftar
+- `supabase/schema.sql` — skema tabel & kebijakan RLS
 - `src/lib/export.ts` — export Excel, backup JSON, unduh grafik
 - `src/components/` — komponen UI (`Tracker` adalah halaman utama)
