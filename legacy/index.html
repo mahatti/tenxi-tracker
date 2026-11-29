@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="TensiTrack">
+    <title>Blood Pressure Tracker (TensiTrack) - Pencatat Tekanan Darah & Pulse</title>
+    <link id="dynamic-manifest" rel="manifest" href="">
+    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="">
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        medical: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- FontAwesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    
+    <!-- SheetJS (XLSX) CDN untuk Export Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <style>
+        /* Custom scrollbar halus */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Hilangkan panah default pada input number agar lebih bersih */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Pengganti alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Custom Confirmation Modal (Pengganti confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Konfirmasi</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed">Apakah Anda yakin ingin melakukan tindakan ini?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Panduan Kategori Tekanan Darah (AHA / Kemenkes) -->
+    <div id="info-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-4 mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-medical-100 text-medical-700 flex items-center justify-center">
+                        <i class="fa-solid fa-book-medical"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Standar Kategori Tekanan Darah</h3>
+                        <p class="text-xs text-slate-500">Referensi Medis American Heart Association (AHA) & Kemenkes RI</p>
+                    </div>
+                </div>
+                <button onclick="toggleInfoModal(false)" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                            <th class="py-2.5 px-3 font-semibold">Kategori</th>
+                            <th class="py-2.5 px-3 font-semibold">Sistolik (mmHg)</th>
+                            <th class="py-2.5 px-3 font-semibold">Logika</th>
+                            <th class="py-2.5 px-3 font-semibold">Diastolik (mmHg)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr>
+                            <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">Hipotensi (Rendah)</span></td>
+                            <td class="py-2.5 px-3 font-medium">&lt; 90</td>
+                            <td class="py-2.5 px-3 text-slate-400">atau</td>
+                            <td class="py-2.5 px-3 font-medium">&lt; 60</td>
+                        </tr>
+                        <tr>
+                            <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Normal</span></td>
+                            <td class="py-2.5 px-3 font-medium">90 – 119</td>
+                            <td class="py-2.5 px-3 text-slate-400">dan</td>
+                            <td class="py-2.5 px-3 font-medium">60 – 79</td>
+                        </tr>
+                        <tr>
+                            <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pra-hipertensi / Elevated</span></td>
+                            <td class="py-2.5 px-3 font-medium">120 – 129</td>
+                            <td class="py-2.5 px-3 text-slate-400">dan</td>
+                            <td class="py-2.5 px-3 font-medium">&lt; 80</td>
+                        </tr>
+                        <tr>
+                            <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-800">Hipertensi Tahap 1</span></td>
+                            <td class="py-2.5 px-3 font-medium">130 – 139</td>
+                            <td class="py-2.5 px-3 text-slate-400">atau</td>
+                            <td class="py-2.5 px-3 font-medium">80 – 89</td>
+                        </tr>
+                        <tr>
+                            <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Hipertensi Tahap 2</span></td>
+                            <td class="py-2.5 px-3 font-medium">140 – 180</td>
+                            <td class="py-2.5 px-3 text-slate-400">atau</td>
+                            <td class="py-2.5 px-3 font-medium">90 – 120</td>
+                        </tr>
+                        <tr>
+                            <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-900 text-white">Krisis Hipertensi</span></td>
+                            <td class="py-2.5 px-3 font-medium">&gt; 180</td>
+                            <td class="py-2.5 px-3 text-slate-400">dan/atau</td>
+                            <td class="py-2.5 px-3 font-medium">&gt; 120</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4 p-3 bg-blue-50 rounded-xl text-xs text-blue-800 flex items-start gap-2.5">
+                <i class="fa-solid fa-circle-info mt-0.5 text-blue-600"></i>
+                <p><strong>Catatan Detak Jantung (Pulse):</strong> Detak jantung istirahat normal untuk orang dewasa berkisar antara <strong>60 – 100 bpm</strong>. Konsultasikan hasil pengukuran secara berkala dengan dokter.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-medical-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-medical-500/20">
+                    <i class="fa-solid fa-heart-pulse text-xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">TensiTrack</h1>
+                        <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-medical-50 text-medical-700 border border-medical-200 rounded-full">Medis Harian</span>
+                    </div>
+                    <p class="text-xs text-slate-500">Pemantau Tekanan Darah & Pulse (Pagi & Malam)</p>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="toggleInfoModal(true)" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5" title="Lihat Panduan Kategori Medis">
+                    <i class="fa-solid fa-circle-info text-medical-600"></i>
+                    <span class="hidden md:inline">Panduan Kategori</span>
+                </button>
+                
+                <button onclick="exportToExcel()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition flex items-center gap-2">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Export Excel (.xlsx)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Section 1: Summary Cards (4 Kartu Ringkasan) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Card 1: Progress Input Hari Ini -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Progress Hari Ini</p>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <h2 id="stat-today-count" class="text-2xl font-bold text-slate-900">0 / 2</h2>
+                            <span class="text-xs text-slate-500">Sesi</span>
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-medical-50 text-medical-600 flex items-center justify-center">
+                        <i class="fa-solid fa-calendar-check text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span id="badge-today-pagi" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-medium">
+                        <i class="fa-regular fa-clock"></i> Pagi: Belum
+                    </span>
+                    <span id="badge-today-malam" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-medium">
+                        <i class="fa-regular fa-clock"></i> Malam: Belum
+                    </span>
+                </div>
+            </div>
+
+            <!-- Card 2: Pengukuran Terakhir -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengukuran Terakhir</p>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <h2 id="stat-latest-bp" class="text-2xl font-bold text-slate-900">- / -</h2>
+                            <span class="text-xs font-medium text-slate-400">mmHg</span>
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i class="fa-solid fa-stethoscope text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span id="stat-latest-category" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 truncate">Belum ada data</span>
+                    <span id="stat-latest-time" class="text-[11px] text-slate-400 whitespace-nowrap">-</span>
+                </div>
+            </div>
+
+            <!-- Card 3: Rata-rata Sistol / Diastol -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Rata-rata Tensi</p>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <h2 id="stat-avg-bp" class="text-2xl font-bold text-slate-900">- / -</h2>
+                            <span class="text-xs font-medium text-slate-400">mmHg</span>
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-chart-simple text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span id="stat-avg-category">Kategori: -</span>
+                    <span id="stat-total-records" class="font-medium text-slate-700">0 catatan</span>
+                </div>
+            </div>
+
+            <!-- Card 4: Rata-rata Pulse -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Rata-rata Pulse</p>
+                        <div class="flex items-baseline gap-1.5 mt-1">
+                            <h2 id="stat-avg-pulse" class="text-2xl font-bold text-slate-900">-</h2>
+                            <span class="text-xs font-medium text-slate-400">bpm</span>
+                        </div>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                        <i class="fa-solid fa-wave-square text-lg"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span id="stat-pulse-range">Min/Max: -</span>
+                    <span class="text-teal-600 font-medium">Normal: 60-100</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Main Grid (Form Input di Kiri, Grafik Kurva di Kanan) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Form Input Harian (5 cols on lg) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-medical-600 text-white flex items-center justify-center">
+                                <i id="form-header-icon" class="fa-solid fa-plus"></i>
+                            </div>
+                            <div>
+                                <h2 id="form-title" class="text-base font-bold text-slate-900">Catat Pengukuran Baru</h2>
+                                <p class="text-xs text-slate-500">Input rutin Pagi & Malam setiap hari</p>
+                            </div>
+                        </div>
+                        <button id="cancel-edit-btn" onclick="resetFormToCreate()" class="hidden text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg">
+                            Batal Edit
+                        </button>
+                    </div>
+
+                    <form id="bp-form" class="space-y-4">
+                        <input type="hidden" id="edit-id" value="">
+
+                        <!-- Tanggal & Sesi -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label for="input-date" class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Pengukuran</label>
+                                <input type="date" id="input-date" required
+                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-medical-500 focus:bg-white transition">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sesi Pengukuran</label>
+                                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                                    <button type="button" id="btn-session-pagi" onclick="selectSession('Pagi')"
+                                        class="py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                        <i class="fa-solid fa-sun text-amber-500"></i> Pagi
+                                    </button>
+                                    <button type="button" id="btn-session-malam" onclick="selectSession('Malam')"
+                                        class="py-2 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                                        <i class="fa-solid fa-moon text-indigo-500"></i> Malam
+                                    </button>
+                                </div>
+                                <input type="hidden" id="input-session" value="Pagi">
+                            </div>
+                        </div>
+
+                        <!-- Status Sesi pada Tanggal Terpilih -->
+                        <div id="date-session-status" class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-center justify-between">
+                            <span class="text-slate-600">Status tanggal ini:</span>
+                            <div id="date-session-badges" class="flex items-center gap-2"></div>
+                        </div>
+
+                        <!-- Input Sistol, Diastol, Pulse -->
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label for="input-systolic" class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Sistolik <span class="text-[10px] font-normal text-slate-400">(Atas)</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="input-systolic" placeholder="120" min="50" max="260" required
+                                        oninput="updateLivePreview()"
+                                        class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white transition">
+                                    <span class="absolute right-2.5 bottom-2.5 text-[10px] font-medium text-slate-400">mmHg</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="input-diastolic" class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Diastolik <span class="text-[10px] font-normal text-slate-400">(Bawah)</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="input-diastolic" placeholder="80" min="30" max="180" required
+                                        oninput="updateLivePreview()"
+                                        class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+                                    <span class="absolute right-2.5 bottom-2.5 text-[10px] font-medium text-slate-400">mmHg</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="input-pulse" class="block text-xs font-semibold text-slate-700 mb-1">
+                                    Pulse <span class="text-[10px] font-normal text-slate-400">(Nadi)</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" id="input-pulse" placeholder="75" min="30" max="220" required
+                                        oninput="updateLivePreview()"
+                                        class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                    <span class="absolute right-2.5 bottom-2.5 text-[10px] font-medium text-slate-400">bpm</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Indikator Kategori Real-time -->
+                        <div id="live-category-box" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 transition-all duration-200">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-medium text-slate-500">Analisis Kategori Otomatis:</span>
+                                <span id="live-category-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600">
+                                    Menunggu Input...
+                                </span>
+                            </div>
+                            <p id="live-category-desc" class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                                Masukkan nilai Sistolik dan Diastolik untuk melihat klasifikasi medis secara langsung.
+                            </p>
+                        </div>
+
+                        <!-- Catatan Tambahan -->
+                        <div>
+                            <label for="input-notes" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Catatan Tambahan <span class="font-normal text-slate-400">(Opsional)</span>
+                            </label>
+                            <input type="text" id="input-notes" placeholder="Contoh: Bangun tidur, setelah minum obat, agak pusing..."
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-medical-500 focus:bg-white transition">
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button type="submit" id="submit-btn"
+                            class="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-medical-600 hover:bg-medical-700 active:scale-[0.99] shadow-md shadow-medical-600/20 transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span id="submit-btn-text">Simpan Pengukuran</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Grafik Kurva Interaktif (7 cols on lg) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-medical-600"></i>
+                            Kurva Tren Tekanan Darah & Pulse
+                        </h2>
+                        <p class="text-xs text-slate-500">Visualisasi fluktuasi Sistol, Diastol, dan Detak Jantung</p>
+                    </div>
+
+                    <!-- Filter Grafik -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="chart-range-filter" onchange="updateDashboard()"
+                            class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-medical-500">
+                            <option value="7">7 Hari Terakhir</option>
+                            <option value="14">14 Hari Terakhir</option>
+                            <option value="30" selected>30 Hari Terakhir</option>
+                            <option value="all">Semua Data</option>
+                        </select>
+
+                        <select id="chart-session-filter" onchange="updateDashboard()"
+                            class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-medical-500">
+                            <option value="all">Semua Sesi (Pagi & Malam)</option>
+                            <option value="Pagi">Sesi Pagi Saja</option>
+                            <option value="Malam">Sesi Malam Saja</option>
+                        </select>
+
+                        <button onclick="downloadChartImage()"
+                            class="px-3 py-1.5 bg-medical-50 hover:bg-medical-100 text-medical-700 border border-medical-200/70 rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
+                            title="Simpan atau Cetak Gambar Grafik Kurva">
+                            <i class="fa-solid fa-image"></i>
+                            <span>Simpan Grafik</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Legend Kustom Ringkas -->
+                <div class="flex flex-wrap items-center gap-4 mb-3 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                        <span class="font-medium text-slate-700">Sistolik (mmHg)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>
+                        <span class="font-medium text-slate-700">Diastolik (mmHg)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block border-2 border-dashed border-emerald-700"></span>
+                        <span class="font-medium text-slate-700">Pulse (bpm)</span>
+                    </div>
+                </div>
+
+                <!-- Responsive Chart Container -->
+                <div class="relative flex-grow min-h-[280px] sm:min-h-[320px] w-full">
+                    <canvas id="bpChart"></canvas>
+                    <div id="chart-empty-state" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-50/60 rounded-xl">
+                        <i class="fa-solid fa-chart-area text-3xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-medium">Tidak ada data untuk ditampilkan pada grafik</p>
+                        <p class="text-xs">Silakan tambah data pengukuran baru di sebelah kiri</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Tabel Riwayat Lengkap & Kontrol Data -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <!-- Header Tabel & Filter -->
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-table-list text-medical-600"></i>
+                        Riwayat Pengukuran Tekanan Darah
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Daftar lengkap pencatatan harian yang siap diekspor ke Excel</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Search Input -->
+                    <div class="relative flex-grow sm:flex-grow-0">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="table-search" oninput="renderTable()" placeholder="Cari tanggal, kategori, catatan..."
+                            class="w-full sm:w-56 pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-medical-500 focus:bg-white">
+                    </div>
+
+                    <!-- Filter Sesi Tabel -->
+                    <select id="table-session-filter" onchange="renderTable()"
+                        class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-medical-500">
+                        <option value="all">Semua Sesi</option>
+                        <option value="Pagi">Pagi</option>
+                        <option value="Malam">Malam</option>
+                    </select>
+
+                    <!-- Tombol Data Contoh -->
+                    <button onclick="confirmLoadSampleData()"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold text-medical-700 bg-medical-50 hover:bg-medical-100 border border-medical-200/60 transition flex items-center gap-1.5"
+                        title="Muat data contoh 7 hari untuk uji coba">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Data Contoh</span>
+                    </button>
+
+                    <!-- Backup & Restore -->
+                    <button onclick="exportBackup()"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200/60 transition flex items-center gap-1.5"
+                        title="Unduh cadangan data (JSON) untuk dipindahkan ke perangkat lain">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Backup</span>
+                    </button>
+                    <label
+                        class="cursor-pointer px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200/60 transition flex items-center gap-1.5"
+                        title="Pulihkan data dari file cadangan (JSON)">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Restore</span>
+                        <input type="file" accept="application/json,.json" class="hidden" onchange="importBackup(event)">
+                    </label>
+
+                    <!-- Tombol Reset / Hapus Semua -->
+                    <button onclick="confirmClearAllData()"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200/60 transition flex items-center gap-1.5"
+                        title="Hapus semua data dan mulai dari nol">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Reset Data</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Responsive Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-200">
+                            <th class="py-3.5 px-4">Tanggal</th>
+                            <th class="py-3.5 px-4">Sesi</th>
+                            <th class="py-3.5 px-4 text-center">Sistolik <span class="font-normal lowercase">(mmHg)</span></th>
+                            <th class="py-3.5 px-4 text-center">Diastolik <span class="font-normal lowercase">(mmHg)</span></th>
+                            <th class="py-3.5 px-4 text-center">Pulse <span class="font-normal lowercase">(bpm)</span></th>
+                            <th class="py-3.5 px-4">Kategori Tekanan Darah</th>
+                            <th class="py-3.5 px-4">Catatan</th>
+                            <th class="py-3.5 px-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Baris diisi via JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State Tabel -->
+            <div id="table-empty-state" class="hidden py-12 px-4 text-center">
+                <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-folder-open text-2xl"></i>
+                </div>
+                <h3 class="text-sm font-bold text-slate-700">Belum Ada Riwayat Data</h3>
+                <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Data pengukuran yang Anda simpan akan muncul di sini, di grafik kurva, dan dapat diunduh sebagai file Excel.</p>
+                <button onclick="loadSampleData()" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold text-medical-700 bg-medical-50 hover:bg-medical-100 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Muat Ulang Data Contoh
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>&copy; 2026 <strong>TensiTrack</strong> — Aplikasi Pemantau Kesehatan Pribadi. Data tersimpan aman di browser Anda.</p>
+            <p class="text-slate-400">Disclaimer: Alat bantu pencatatan, bukan pengganti diagnosis medis profesional.</p>
+        </div>
+    </footer>
+
+    <!-- Application JavaScript Logic -->
+    <script>
+        // ==========================================
+        // 1. STATE & KONSTANTA PENYIMPANAN
+        // ==========================================
+        const STORAGE_KEY = 'tensitrack_records_v1';
+        const INIT_FLAG_KEY = 'tensitrack_initialized_v1';
+        let bpRecords = [];
+        let bpChartInstance = null;
+
+        // ==========================================
+        // 2. KLASIFIKASI MEDIS (AHA & KEMENKES)
+        // ==========================================
+        function classifyBloodPressure(sys, dia) {
+            sys = Number(sys);
+            dia = Number(dia);
+
+            if (!sys || !dia || sys <= 0 || dia <= 0) {
+                return {
+                    label: 'Menunggu Input...',
+                    shortLabel: '-',
+                    badgeClass: 'bg-slate-200 text-slate-600',
+                    boxClass: 'border-slate-200 bg-slate-50/80',
+                    desc: 'Masukkan nilai Sistolik dan Diastolik untuk melihat klasifikasi medis secara langsung.'
+                };
+            }
+
+            // 1. Krisis Hipertensi (>180 dan/atau >120)
+            if (sys > 180 || dia > 120) {
+                return {
+                    label: 'Krisis Hipertensi',
+                    shortLabel: 'Krisis Hipertensi',
+                    badgeClass: 'bg-red-900 text-white',
+                    boxClass: 'border-red-300 bg-red-50',
+                    desc: 'PERINGATAN MEDIS: Tekanan darah sangat tinggi! Segera istirahat dan hubungi dokter atau layanan darurat.'
+                };
+            }
+            // 2. Hipertensi Tahap 2 (>=140 atau >=90)
+            if (sys >= 140 || dia >= 90) {
+                return {
+                    label: 'Hipertensi Tahap 2',
+                    shortLabel: 'Hipertensi Tahap 2',
+                    badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200',
+                    boxClass: 'border-rose-200 bg-rose-50/60',
+                    desc: 'Tekanan darah tinggi tahap 2. Disarankan berkonsultasi dengan dokter untuk evaluasi pengobatan dan pola hidup.'
+                };
+            }
+            // 3. Hipertensi Tahap 1 (130-139 atau 80-89)
+            if ((sys >= 130 && sys <= 139) || (dia >= 80 && dia <= 89)) {
+                return {
+                    label: 'Hipertensi Tahap 1',
+                    shortLabel: 'Hipertensi Tahap 1',
+                    badgeClass: 'bg-orange-100 text-orange-800 border border-orange-200',
+                    boxClass: 'border-orange-200 bg-orange-50/60',
+                    desc: 'Tekanan darah sedikit tinggi (Tahap 1). Perhatikan asupan garam, kelola stres, dan pantau rutin pagi & malam.'
+                };
+            }
+            // 4. Pra-hipertensi / Elevated (120-129 dan <80)
+            if (sys >= 120 && sys <= 129 && dia < 80) {
+                return {
+                    label: 'Pra-hipertensi (Elevated)',
+                    shortLabel: 'Pra-hipertensi',
+                    badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
+                    boxClass: 'border-amber-200 bg-amber-50/60',
+                    desc: 'Tekanan sistolik mulai meningkat. Pertahankan pola makan sehat dan olahraga teratur agar kembali normal.'
+                };
+            }
+            // 5. Hipotensi (<90 atau <60)
+            if (sys < 90 || dia < 60) {
+                return {
+                    label: 'Hipotensi (Rendah)',
+                    shortLabel: 'Hipotensi',
+                    badgeClass: 'bg-sky-100 text-sky-800 border border-sky-200',
+                    boxClass: 'border-sky-200 bg-sky-50/60',
+                    desc: 'Tekanan darah di bawah batas normal. Pastikan tubuh terhidrasi dengan baik dan waspadai gejala pusing.'
+                };
+            }
+            // 6. Normal (90-119 dan 60-79)
+            return {
+                label: 'Normal',
+                shortLabel: 'Normal',
+                badgeClass: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+                boxClass: 'border-emerald-200 bg-emerald-50/60',
+                desc: 'Tekanan darah berada pada rentang optimal. Pertahankan gaya hidup sehat Anda!'
+            };
+        }
+
+        // ==========================================
+        // 3. DATA SAMPEL AWAL & STORAGE
+        // ==========================================
+        function getTodayDateString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function generateSampleData() {
+            const samples = [];
+            const today = new Date();
+            
+            // Buat data 6 hari ke belakang + hari ini sesi Pagi agar dashboard langsung hidup
+            const samplePattern = [
+                { daysAgo: 6, session: 'Pagi', sys: 128, dia: 82, pulse: 74, notes: 'Bangun tidur, sebelum sarapan' },
+                { daysAgo: 6, session: 'Malam', sys: 132, dia: 85, pulse: 78, notes: 'Setelah aktivitas kerja' },
+                { daysAgo: 5, session: 'Pagi', sys: 124, dia: 80, pulse: 72, notes: 'Kondisi tubuh segar' },
+                { daysAgo: 5, session: 'Malam', sys: 126, dia: 81, pulse: 76, notes: 'Istirahat malam' },
+                { daysAgo: 4, session: 'Pagi', sys: 121, dia: 78, pulse: 70, notes: 'Setelah jalan pagi ringan' },
+                { daysAgo: 4, session: 'Malam', sys: 125, dia: 79, pulse: 75, notes: 'Makan malam rendah garam' },
+                { daysAgo: 3, session: 'Pagi', sys: 118, dia: 76, pulse: 68, notes: 'Tidur nyenyak 7 jam' },
+                { daysAgo: 3, session: 'Malam', sys: 122, dia: 78, pulse: 73, notes: 'Relaksasi sebelum tidur' },
+                { daysAgo: 2, session: 'Pagi', sys: 119, dia: 77, pulse: 71, notes: 'Pagi hari rutin' },
+                { daysAgo: 2, session: 'Malam', sys: 129, dia: 83, pulse: 80, notes: 'Agak lembur hari ini' },
+                { daysAgo: 1, session: 'Pagi', sys: 117, dia: 75, pulse: 69, notes: 'Bangun pagi normal' },
+                { daysAgo: 1, session: 'Malam', sys: 120, dia: 77, pulse: 72, notes: 'Kondisi stabil' },
+                { daysAgo: 0, session: 'Pagi', sys: 116, dia: 74, pulse: 68, notes: 'Pengukuran pagi hari ini' }
+            ];
+
+            samplePattern.forEach((item, index) => {
+                const d = new Date(today);
+                d.setDate(today.getDate() - item.daysAgo);
+                const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                
+                samples.push({
+                    id: 'sample_' + (index + 1) + '_' + Date.now(),
+                    date: dateStr,
+                    session: item.session,
+                    systolic: item.sys,
+                    diastolic: item.dia,
+                    pulse: item.pulse,
+                    notes: item.notes,
+                    createdAt: d.getTime() + (item.session === 'Malam' ? 43200000 : 0)
+                });
+            });
+
+            return samples;
+        }
+
+        function loadData() {
+            // Mulai dengan data kosong; data contoh hanya dimuat lewat tombol "Data Contoh"
+            // agar catatan kesehatan asli tidak tercampur data palsu.
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                bpRecords = Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                bpRecords = [];
+                showToast('Penyimpanan browser tidak dapat diakses. Data tidak akan tersimpan.', 'error');
+            }
+        }
+
+        function saveData() {
+            // Urutkan kronologis (Terlama ke Terbaru untuk grafik, nanti dibalik untuk tabel)
+            bpRecords.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                const orderA = a.session === 'Pagi' ? 1 : 2;
+                const orderB = b.session === 'Pagi' ? 1 : 2;
+                return orderA - orderB;
+            });
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(bpRecords));
+            } catch (e) {
+                showToast('Gagal menyimpan ke penyimpanan browser.', 'error');
+            }
+        }
+
+        // ---------- Backup & Restore (JSON) ----------
+        function exportBackup() {
+            if (bpRecords.length === 0) {
+                showToast('Belum ada data untuk dicadangkan.', 'error');
+                return;
+            }
+            const blob = new Blob([JSON.stringify({ app: 'TensiTrack', version: 1, records: bpRecords }, null, 2)], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.download = `TensiTrack_Backup_${getTodayDateString()}.json`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            showToast('File cadangan berhasil diunduh.', 'success');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                let records;
+                try {
+                    const data = JSON.parse(reader.result);
+                    records = Array.isArray(data) ? data : data.records;
+                    if (!Array.isArray(records)) throw new Error('format');
+                    records = records.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (r.session === 'Pagi' || r.session === 'Malam')
+                        && Number.isFinite(+r.systolic) && Number.isFinite(+r.diastolic) && Number.isFinite(+r.pulse))
+                        .map(r => ({
+                            id: String(r.id || ('rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7))),
+                            date: r.date, session: r.session,
+                            systolic: +r.systolic, diastolic: +r.diastolic, pulse: +r.pulse,
+                            notes: String(r.notes || ''), createdAt: r.createdAt || Date.now()
+                        }));
+                } catch (e) {
+                    showToast('File cadangan tidak valid.', 'error');
+                    return;
+                }
+                showConfirmModal(
+                    'Pulihkan Data Cadangan',
+                    `Ditemukan ${records.length} catatan. Data saat ini (${bpRecords.length} catatan) akan diganti. Lanjutkan?`,
+                    () => {
+                        bpRecords = records;
+                        saveData();
+                        resetFormToCreate();
+                        updateAllUI();
+                        showToast(`${records.length} catatan berhasil dipulihkan.`, 'success');
+                    }
+                );
+            };
+            reader.readAsText(file);
+        }
+
+        function loadSampleData() {
+            bpRecords = generateSampleData();
+            saveData();
+            updateAllUI();
+            showToast('Data contoh berhasil dimuat kembali.', 'success');
+        }
+
+        function confirmLoadSampleData() {
+            if (bpRecords.length === 0) {
+                loadSampleData();
+                return;
+            }
+            showConfirmModal(
+                'Muat Data Contoh',
+                'Tindakan ini akan mengganti data saat ini dengan data contoh 7 hari (Pagi & Malam) untuk keperluan uji coba. Lanjutkan?',
+                () => {
+                    loadSampleData();
+                }
+            );
+        }
+
+        function downloadChartImage() {
+            if (!bpChartInstance || bpRecords.length === 0) {
+                showToast('Belum ada grafik kurva untuk disimpan.', 'error');
+                return;
+            }
+            try {
+                const canvas = document.getElementById('bpChart');
+                // Buat canvas sementara dengan latar belakang putih solid agar rapi saat dicetak
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.fillStyle = '#ffffff';
+                tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+                tempCtx.drawImage(canvas, 0, 0);
+
+                const link = document.createElement('a');
+                link.download = `Kurva_Tekanan_Darah_${getTodayDateString()}.png`;
+                link.href = tempCanvas.toDataURL('image/png', 1.0);
+                link.click();
+                showToast('Gambar grafik kurva berhasil diunduh!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan gambar grafik.', 'error');
+            }
+        }
+
+        function initPWAManifest() {
+            try {
+                // Buat ikon aplikasi secara dinamis menggunakan Canvas agar tidak bergantung file eksternal
+                const iconCanvas = document.createElement('canvas');
+                iconCanvas.width = 512;
+                iconCanvas.height = 512;
+                const ctx = iconCanvas.getContext('2d');
+
+                // Latar gradien biru medis
+                const grad = ctx.createLinearGradient(0, 0, 512, 512);
+                grad.addColorStop(0, '#0284c7');
+                grad.addColorStop(1, '#14b8a6');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(0, 0, 512, 512, 110);
+                ctx.fill();
+
+                // Gambar ikon hati & garis detak putih
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 220px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('♥', 256, 268);
+
+                const iconDataUrl = iconCanvas.toDataURL('image/png');
+                document.getElementById('dynamic-apple-icon').href = iconDataUrl;
+
+                const manifest = {
+                    name: 'Blood Pressure Tracker (TensiTrack)',
+                    short_name: 'TensiTrack',
+                    description: 'Aplikasi Pencatat Tekanan Darah Sistol, Diastol & Pulse Harian',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    background_color: '#f8fafc',
+                    theme_color: '#0284c7',
+                    icons: [
+                        {
+                            src: iconDataUrl,
+                            sizes: '512x512',
+                            type: 'image/png',
+                            purpose: 'any maskable'
+                        }
+                    ]
+                };
+
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                document.getElementById('dynamic-manifest').href = URL.createObjectURL(blob);
+            } catch (e) {
+                console.warn('PWA Manifest init skipped:', e);
+            }
+        }
+
+        // ==========================================
+        // 4. FORM INTERACTION & VALIDATION
+        // ==========================================
+        function initFormDefaults() {
+            const todayStr = getTodayDateString();
+            const dateInput = document.getElementById('input-date');
+            dateInput.value = todayStr;
+
+            // Deteksi sesi otomatis berdasarkan jam saat ini atau ketersediaan hari ini
+            autoDetectSession(todayStr);
+
+            dateInput.addEventListener('change', (e) => {
+                updateDateSessionIndicator(e.target.value);
+            });
+        }
+
+        function autoDetectSession(dateStr) {
+            const todayRecords = bpRecords.filter(r => r.date === dateStr);
+            const hasPagi = todayRecords.some(r => r.session === 'Pagi');
+            const hasMalam = todayRecords.some(r => r.session === 'Malam');
+            const hour = new Date().getHours();
+
+            if (!hasPagi && hour < 15) {
+                selectSession('Pagi');
+            } else if (hasPagi && !hasMalam) {
+                selectSession('Malam');
+            } else if (hour >= 15) {
+                selectSession('Malam');
+            } else {
+                selectSession('Pagi');
+            }
+            updateDateSessionIndicator(dateStr);
+        }
+
+        function selectSession(session) {
+            document.getElementById('input-session').value = session;
+            const btnPagi = document.getElementById('btn-session-pagi');
+            const btnMalam = document.getElementById('btn-session-malam');
+
+            if (session === 'Pagi') {
+                btnPagi.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 transition';
+                btnMalam.className = 'py-2 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 transition';
+            } else {
+                btnMalam.className = 'py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 bg-white text-slate-900 shadow-sm ring-1 ring-slate-200 transition';
+                btnPagi.className = 'py-2 px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 transition';
+            }
+        }
+
+        function updateDateSessionIndicator(dateStr) {
+            const recordsOnDate = bpRecords.filter(r => r.date === dateStr);
+            const hasPagi = recordsOnDate.some(r => r.session === 'Pagi');
+            const hasMalam = recordsOnDate.some(r => r.session === 'Malam');
+
+            const container = document.getElementById('date-session-badges');
+            container.innerHTML = `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${hasPagi ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200/70 text-slate-500'}">
+                    <i class="fa-solid ${hasPagi ? 'fa-circle-check' : 'fa-circle'} text-[10px]"></i> Pagi: ${hasPagi ? 'Sudah' : 'Belum'}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${hasMalam ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200/70 text-slate-500'}">
+                    <i class="fa-solid ${hasMalam ? 'fa-circle-check' : 'fa-circle'} text-[10px]"></i> Malam: ${hasMalam ? 'Sudah' : 'Belum'}
+                </span>
+            `;
+        }
+
+        function updateLivePreview() {
+            const sys = document.getElementById('input-systolic').value;
+            const dia = document.getElementById('input-diastolic').value;
+            const box = document.getElementById('live-category-box');
+            const badge = document.getElementById('live-category-badge');
+            const desc = document.getElementById('live-category-desc');
+
+            const result = classifyBloodPressure(sys, dia);
+            box.className = `p-3.5 rounded-xl border transition-all duration-200 ${result.boxClass}`;
+            badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${result.badgeClass}`;
+            badge.textContent = result.label;
+            desc.textContent = result.desc;
+        }
+
+        document.getElementById('bp-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById('edit-id').value;
+            const date = document.getElementById('input-date').value;
+            const session = document.getElementById('input-session').value;
+            const systolic = parseInt(document.getElementById('input-systolic').value, 10);
+            const diastolic = parseInt(document.getElementById('input-diastolic').value, 10);
+            const pulse = parseInt(document.getElementById('input-pulse').value, 10);
+            const notes = document.getElementById('input-notes').value.trim();
+
+            if (!date || isNaN(systolic) || isNaN(diastolic) || isNaN(pulse)) {
+                showToast('Mohon lengkapi angka Sistolik, Diastolik, dan Pulse.', 'error');
+                return;
+            }
+
+            if (systolic <= diastolic) {
+                showToast('Nilai Sistolik (atas) harus lebih besar dari Diastolik (bawah).', 'error');
+                return;
+            }
+
+            // Cek apakah sudah ada data untuk tanggal & sesi yang sama (jika bukan mode edit record tersebut)
+            const existingIndex = bpRecords.findIndex(r => r.date === date && r.session === session && r.id !== editId);
+
+            if (existingIndex !== -1) {
+                showConfirmModal(
+                    'Data Sesi Sudah Ada',
+                    `Catatan untuk tanggal ${formatDateID(date)} sesi ${session} sudah tersimpan sebelumnya (${bpRecords[existingIndex].systolic}/${bpRecords[existingIndex].diastolic} mmHg). Apakah Anda ingin menimpanya dengan data baru ini?`,
+                    () => {
+                        // Timpa data yang sudah ada
+                        bpRecords[existingIndex] = {
+                            ...bpRecords[existingIndex],
+                            systolic,
+                            diastolic,
+                            pulse,
+                            notes,
+                            updatedAt: Date.now()
+                        };
+                        if (editId) {
+                            // Jika sedang edit record lain lalu ditimpa ke sesi ini, hapus record lama
+                            bpRecords = bpRecords.filter(r => r.id !== editId);
+                        }
+                        finalizeSave('Data sesi berhasil diperbarui!');
+                    }
+                );
+                return;
+            }
+
+            if (editId) {
+                const idx = bpRecords.findIndex(r => r.id === editId);
+                if (idx !== -1) {
+                    bpRecords[idx] = {
+                        ...bpRecords[idx],
+                        date,
+                        session,
+                        systolic,
+                        diastolic,
+                        pulse,
+                        notes,
+                        updatedAt: Date.now()
+                    };
+                    finalizeSave('Perubahan data berhasil disimpan!');
+                }
+            } else {
+                bpRecords.push({
+                    id: 'rec_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                    date,
+                    session,
+                    systolic,
+                    diastolic,
+                    pulse,
+                    notes,
+                    createdAt: Date.now()
+                });
+                finalizeSave(`Data tekanan darah sesi ${session} berhasil dicatat!`);
+            }
+        });
+
+        function finalizeSave(message) {
+            saveData();
+            resetFormToCreate();
+            updateAllUI();
+            showToast(message, 'success');
+        }
+
+        function editRecord(id) {
+            const record = bpRecords.find(r => r.id === id);
+            if (!record) return;
+
+            document.getElementById('edit-id').value = record.id;
+            document.getElementById('input-date').value = record.date;
+            selectSession(record.session);
+            document.getElementById('input-systolic').value = record.systolic;
+            document.getElementById('input-diastolic').value = record.diastolic;
+            document.getElementById('input-pulse').value = record.pulse;
+            document.getElementById('input-notes').value = record.notes || '';
+
+            document.getElementById('form-title').textContent = 'Edit Data Pengukuran';
+            document.getElementById('form-header-icon').className = 'fa-solid fa-pen-to-square';
+            document.getElementById('submit-btn-text').textContent = 'Simpan Perubahan';
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+
+            updateDateSessionIndicator(record.date);
+            updateLivePreview();
+
+            // Scroll halus ke form pada layar mobile
+            document.getElementById('bp-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function resetFormToCreate() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('input-systolic').value = '';
+            document.getElementById('input-diastolic').value = '';
+            document.getElementById('input-pulse').value = '';
+            document.getElementById('input-notes').value = '';
+
+            document.getElementById('form-title').textContent = 'Catat Pengukuran Baru';
+            document.getElementById('form-header-icon').className = 'fa-solid fa-plus';
+            document.getElementById('submit-btn-text').textContent = 'Simpan Pengukuran';
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+
+            const currentDate = document.getElementById('input-date').value || getTodayDateString();
+            autoDetectSession(currentDate);
+            updateLivePreview();
+        }
+
+        function deleteRecord(id) {
+            const record = bpRecords.find(r => r.id === id);
+            if (!record) return;
+
+            showConfirmModal(
+                'Hapus Catatan',
+                `Hapus data tanggal ${formatDateID(record.date)} (${record.session}) dengan hasil ${record.systolic}/${record.diastolic} mmHg?`,
+                () => {
+                    bpRecords = bpRecords.filter(r => r.id !== id);
+                    saveData();
+                    if (document.getElementById('edit-id').value === id) {
+                        resetFormToCreate();
+                    }
+                    updateAllUI();
+                    showToast('Catatan berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        function confirmClearAllData() {
+            if (bpRecords.length === 0) {
+                showToast('Tidak ada data untuk dihapus.', 'info');
+                return;
+            }
+            showConfirmModal(
+                'Reset Semua Data',
+                'Semua riwayat tekanan darah dan pulse akan dihapus permanen dari penyimpanan browser ini. Pastikan Anda sudah melakukan Export Excel jika perlu.',
+                () => {
+                    bpRecords = [];
+                    saveData();
+                    resetFormToCreate();
+                    updateAllUI();
+                    showToast('Seluruh data berhasil dihapus.', 'info');
+                }
+            );
+        }
+
+        // ==========================================
+        // 5. DASHBOARD SUMMARY & CHART.JS
+        // ==========================================
+        function updateSummaryCards() {
+            const todayStr = getTodayDateString();
+            const todayRecords = bpRecords.filter(r => r.date === todayStr);
+            const hasPagi = todayRecords.some(r => r.session === 'Pagi');
+            const hasMalam = todayRecords.some(r => r.session === 'Malam');
+            const countToday = (hasPagi ? 1 : 0) + (hasMalam ? 1 : 0);
+
+            // Card 1: Progress Hari Ini
+            document.getElementById('stat-today-count').textContent = `${countToday} / 2`;
+            const badgePagi = document.getElementById('badge-today-pagi');
+            const badgeMalam = document.getElementById('badge-today-malam');
+
+            badgePagi.className = hasPagi 
+                ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold' 
+                : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-medium';
+            badgePagi.innerHTML = `<i class="fa-solid ${hasPagi ? 'fa-check' : 'fa-clock'}"></i> Pagi: ${hasPagi ? 'Selesai' : 'Belum'}`;
+
+            badgeMalam.className = hasMalam 
+                ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold' 
+                : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-medium';
+            badgeMalam.innerHTML = `<i class="fa-solid ${hasMalam ? 'fa-check' : 'fa-clock'}"></i> Malam: ${hasMalam ? 'Selesai' : 'Belum'}`;
+
+            if (bpRecords.length === 0) {
+                document.getElementById('stat-latest-bp').textContent = '- / -';
+                document.getElementById('stat-latest-category').className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+                document.getElementById('stat-latest-category').textContent = 'Belum ada data';
+                document.getElementById('stat-latest-time').textContent = '-';
+
+                document.getElementById('stat-avg-bp').textContent = '- / -';
+                document.getElementById('stat-avg-category').textContent = 'Kategori: -';
+                document.getElementById('stat-total-records').textContent = '0 catatan';
+
+                document.getElementById('stat-avg-pulse').textContent = '-';
+                document.getElementById('stat-pulse-range').textContent = 'Min/Max: -';
+                return;
+            }
+
+            // Card 2: Pengukuran Terakhir
+            const latest = bpRecords[bpRecords.length - 1];
+            const latestCat = classifyBloodPressure(latest.systolic, latest.diastolic);
+            document.getElementById('stat-latest-bp').textContent = `${latest.systolic} / ${latest.diastolic}`;
+            const latestBadgeEl = document.getElementById('stat-latest-category');
+            latestBadgeEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold truncate ${latestCat.badgeClass}`;
+            latestBadgeEl.textContent = latestCat.shortLabel;
+            document.getElementById('stat-latest-time').textContent = `${formatDateShort(latest.date)} (${latest.session})`;
+
+            // Card 3 & 4: Rata-rata
+            const total = bpRecords.length;
+            const sumSys = bpRecords.reduce((acc, r) => acc + r.systolic, 0);
+            const sumDia = bpRecords.reduce((acc, r) => acc + r.diastolic, 0);
+            const sumPulse = bpRecords.reduce((acc, r) => acc + r.pulse, 0);
+
+            const avgSys = Math.round(sumSys / total);
+            const avgDia = Math.round(sumDia / total);
+            const avgPulse = Math.round(sumPulse / total);
+            const avgCat = classifyBloodPressure(avgSys, avgDia);
+
+            document.getElementById('stat-avg-bp').textContent = `${avgSys} / ${avgDia}`;
+            document.getElementById('stat-avg-category').textContent = `Rata-rata: ${avgCat.shortLabel}`;
+            document.getElementById('stat-total-records').textContent = `${total} catatan`;
+
+            const pulses = bpRecords.map(r => r.pulse);
+            const minPulse = Math.min(...pulses);
+            const maxPulse = Math.max(...pulses);
+            document.getElementById('stat-avg-pulse').textContent = avgPulse;
+            document.getElementById('stat-pulse-range').textContent = `Min ${minPulse} / Max ${maxPulse}`;
+        }
+
+        function renderChart() {
+            const rangeVal = document.getElementById('chart-range-filter').value;
+            const sessionVal = document.getElementById('chart-session-filter').value;
+            const emptyState = document.getElementById('chart-empty-state');
+
+            let filtered = [...bpRecords];
+
+            // Filter berdasarkan sesi
+            if (sessionVal !== 'all') {
+                filtered = filtered.filter(r => r.session === sessionVal);
+            }
+
+            // Filter berdasarkan rentang waktu
+            if (rangeVal !== 'all' && filtered.length > 0) {
+                const days = parseInt(rangeVal, 10);
+                const cutoffDate = new Date();
+                cutoffDate.setDate(cutoffDate.getDate() - (days - 1));
+                const cutoffStr = `${cutoffDate.getFullYear()}-${String(cutoffDate.getMonth() + 1).padStart(2, '0')}-${String(cutoffDate.getDate()).padStart(2, '0')}`;
+                filtered = filtered.filter(r => r.date >= cutoffStr);
+            }
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                if (bpChartInstance) {
+                    bpChartInstance.destroy();
+                    bpChartInstance = null;
+                }
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            const labels = filtered.map(r => `${formatDateShort(r.date)} (${r.session === 'Pagi' ? 'P' : 'M'})`);
+            const systolicData = filtered.map(r => r.systolic);
+            const diastolicData = filtered.map(r => r.diastolic);
+            const pulseData = filtered.map(r => r.pulse);
+
+            const ctx = document.getElementById('bpChart').getContext('2d');
+
+            if (bpChartInstance) {
+                bpChartInstance.destroy();
+            }
+
+            bpChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Sistolik (mmHg)',
+                            data: systolicData,
+                            borderColor: '#f43f5e', // Rose 500
+                            backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                            borderWidth: 2.5,
+                            pointBackgroundColor: '#f43f5e',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            tension: 0.3,
+                            fill: false
+                        },
+                        {
+                            label: 'Diastolik (mmHg)',
+                            data: diastolicData,
+                            borderColor: '#3b82f6', // Blue 500
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2.5,
+                            pointBackgroundColor: '#3b82f6',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            tension: 0.3,
+                            fill: false
+                        },
+                        {
+                            label: 'Pulse (bpm)',
+                            data: pulseData,
+                            borderColor: '#10b981', // Emerald 500
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointBackgroundColor: '#10b981',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            pointRadius: 3.5,
+                            pointHoverRadius: 5.5,
+                            tension: 0.3,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            display: false // Kita sudah pakai custom legend yang rapi di atas
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                            titleFont: { family: 'Inter', size: 12, weight: 'bold' },
+                            bodyFont: { family: 'Inter', size: 12 },
+                            padding: 12,
+                            cornerRadius: 10,
+                            callbacks: {
+                                title: function(context) {
+                                    const idx = context[0].dataIndex;
+                                    const rec = filtered[idx];
+                                    return `${formatDateID(rec.date)} — Sesi ${rec.session}`;
+                                },
+                                afterBody: function(context) {
+                                    const idx = context[0].dataIndex;
+                                    const rec = filtered[idx];
+                                    const cat = classifyBloodPressure(rec.systolic, rec.diastolic);
+                                    let lines = [`Status: ${cat.label}`];
+                                    if (rec.notes) lines.push(`Catatan: ${rec.notes}`);
+                                    return lines;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b',
+                                maxRotation: 45,
+                                minRotation: 0
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            suggestedMin: 50,
+                            suggestedMax: 160,
+                            grid: {
+                                color: '#f1f5f9'
+                            },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateDashboard() {
+            updateSummaryCards();
+            renderChart();
+        }
+
+        // ==========================================
+        // 6. TABEL RIWAYAT
+        // ==========================================
+        function renderTable() {
+            const tbody = document.getElementById('history-table-body');
+            const emptyState = document.getElementById('table-empty-state');
+            const searchQuery = document.getElementById('table-search').value.toLowerCase().trim();
+            const sessionFilter = document.getElementById('table-session-filter').value;
+
+            // Tampilkan terbaru di paling atas pada tabel
+            let displayRecords = [...bpRecords].reverse();
+
+            if (sessionFilter !== 'all') {
+                displayRecords = displayRecords.filter(r => r.session === sessionFilter);
+            }
+
+            if (searchQuery) {
+                displayRecords = displayRecords.filter(r => {
+                    const cat = classifyBloodPressure(r.systolic, r.diastolic).label.toLowerCase();
+                    const dateFormatted = formatDateID(r.date).toLowerCase();
+                    const notes = (r.notes || '').toLowerCase();
+                    return dateFormatted.includes(searchQuery) || 
+                           r.date.includes(searchQuery) || 
+                           cat.includes(searchQuery) || 
+                           notes.includes(searchQuery) ||
+                           `${r.systolic}/${r.diastolic}`.includes(searchQuery);
+                });
+            }
+
+            if (displayRecords.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = displayRecords.map(rec => {
+                const cat = classifyBloodPressure(rec.systolic, rec.diastolic);
+                const isPagi = rec.session === 'Pagi';
+
+                return `
+                    <tr class="hover:bg-slate-50/90 transition group">
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <div class="font-semibold text-slate-800">${formatDateID(rec.date)}</div>
+                            <div class="text-[11px] text-slate-400">${rec.date}</div>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${isPagi ? 'bg-amber-50 text-amber-700 border border-amber-200/70' : 'bg-indigo-50 text-indigo-700 border border-indigo-200/70'}">
+                                <i class="fa-solid ${isPagi ? 'fa-sun text-amber-500' : 'fa-moon text-indigo-500'}"></i>
+                                ${rec.session}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <span class="text-base font-bold text-rose-600">${rec.systolic}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <span class="text-base font-bold text-blue-600">${rec.diastolic}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
+                                <i class="fa-solid fa-heart-pulse text-[11px] text-emerald-500"></i> ${rec.pulse}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${cat.badgeClass}">
+                                ${cat.label}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 max-w-xs">
+                            <p class="text-xs text-slate-600 truncate" title="${escapeHtml(rec.notes || '-')}">
+                                ${rec.notes ? escapeHtml(rec.notes) : '<span class="text-slate-300 italic">Tidak ada catatan</span>'}
+                            </p>
+                        </td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="editRecord('${rec.id}')" class="p-2 rounded-lg text-slate-400 hover:text-medical-600 hover:bg-medical-50 transition" title="Edit Data">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteRecord('${rec.id}')" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus Data">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateAllUI() {
+            updateDashboard();
+            renderTable();
+            updateDateSessionIndicator(document.getElementById('input-date').value);
+        }
+
+        // ==========================================
+        // 7. EXPORT KE MICROSOFT EXCEL (.XLSX)
+        // ==========================================
+        function exportToExcel() {
+            if (bpRecords.length === 0) {
+                showToast('Belum ada data pengukuran untuk diekspor ke Excel.', 'error');
+                return;
+            }
+
+            try {
+                // Sheet 1: Data Riwayat Lengkap (urut kronologis)
+                const sheet1Data = bpRecords.map((rec, index) => {
+                    const cat = classifyBloodPressure(rec.systolic, rec.diastolic);
+                    return {
+                        'No': index + 1,
+                        'Tanggal': rec.date,
+                        'Sesi (Pagi/Malam)': rec.session,
+                        'Sistolik (mmHg)': rec.systolic,
+                        'Diastolik (mmHg)': rec.diastolic,
+                        'Pulse (bpm)': rec.pulse,
+                        'Kategori Tekanan Darah': cat.label,
+                        'Catatan': rec.notes || '-'
+                    };
+                });
+
+                // Hitung statistik untuk Sheet 2
+                const total = bpRecords.length;
+                const sysArr = bpRecords.map(r => r.systolic);
+                const diaArr = bpRecords.map(r => r.diastolic);
+                const pulseArr = bpRecords.map(r => r.pulse);
+
+                const avgSys = Math.round(sysArr.reduce((a, b) => a + b, 0) / total);
+                const avgDia = Math.round(diaArr.reduce((a, b) => a + b, 0) / total);
+                const avgPulse = Math.round(pulseArr.reduce((a, b) => a + b, 0) / total);
+
+                const pagiRecs = bpRecords.filter(r => r.session === 'Pagi');
+                const malamRecs = bpRecords.filter(r => r.session === 'Malam');
+
+                const avgPagiSys = pagiRecs.length ? Math.round(pagiRecs.reduce((a, b) => a + b.systolic, 0) / pagiRecs.length) : '-';
+                const avgPagiDia = pagiRecs.length ? Math.round(pagiRecs.reduce((a, b) => a + b.diastolic, 0) / pagiRecs.length) : '-';
+                const avgPagiPulse = pagiRecs.length ? Math.round(pagiRecs.reduce((a, b) => a + b.pulse, 0) / pagiRecs.length) : '-';
+
+                const avgMalamSys = malamRecs.length ? Math.round(malamRecs.reduce((a, b) => a + b.systolic, 0) / malamRecs.length) : '-';
+                const avgMalamDia = malamRecs.length ? Math.round(malamRecs.reduce((a, b) => a + b.diastolic, 0) / malamRecs.length) : '-';
+                const avgMalamPulse = malamRecs.length ? Math.round(malamRecs.reduce((a, b) => a + b.pulse, 0) / malamRecs.length) : '-';
+
+                const sheet2Data = [
+                    { 'Metrik Statistik': 'Periode Pencatatan', 'Sistolik (mmHg)': bpRecords[0].date, 'Diastolik (mmHg)': 's/d', 'Pulse (bpm)': bpRecords[bpRecords.length - 1].date, 'Keterangan': `Total ${total} kali pengukuran` },
+                    { 'Metrik Statistik': 'Rata-rata Keseluruhan', 'Sistolik (mmHg)': avgSys, 'Diastolik (mmHg)': avgDia, 'Pulse (bpm)': avgPulse, 'Keterangan': classifyBloodPressure(avgSys, avgDia).label },
+                    { 'Metrik Statistik': 'Nilai Tertinggi (Maksimum)', 'Sistolik (mmHg)': Math.max(...sysArr), 'Diastolik (mmHg)': Math.max(...diaArr), 'Pulse (bpm)': Math.max(...pulseArr), 'Keterangan': 'Rekor tertinggi tercatat' },
+                    { 'Metrik Statistik': 'Nilai Terendah (Minimum)', 'Sistolik (mmHg)': Math.min(...sysArr), 'Diastolik (mmHg)': Math.min(...diaArr), 'Pulse (bpm)': Math.min(...pulseArr), 'Keterangan': 'Rekor terendah tercatat' },
+                    { 'Metrik Statistik': 'Rata-rata Sesi Pagi', 'Sistolik (mmHg)': avgPagiSys, 'Diastolik (mmHg)': avgPagiDia, 'Pulse (bpm)': avgPagiPulse, 'Keterangan': `${pagiRecs.length} kali pengukuran pagi` },
+                    { 'Metrik Statistik': 'Rata-rata Sesi Malam', 'Sistolik (mmHg)': avgMalamSys, 'Diastolik (mmHg)': avgMalamDia, 'Pulse (bpm)': avgMalamPulse, 'Keterangan': `${malamRecs.length} kali pengukuran malam` }
+                ];
+
+                // Buat Workbook & Worksheet menggunakan SheetJS
+                const wb = XLSX.utils.book_new();
+                const ws1 = XLSX.utils.json_to_sheet(sheet1Data);
+                const ws2 = XLSX.utils.json_to_sheet(sheet2Data);
+
+                // Atur lebar kolom agar rapi saat dibuka di Excel
+                ws1['!cols'] = [
+                    { wch: 5 },  // No
+                    { wch: 14 }, // Tanggal
+                    { wch: 18 }, // Sesi
+                    { wch: 16 }, // Sistolik
+                    { wch: 16 }, // Diastolik
+                    { wch: 14 }, // Pulse
+                    { wch: 25 }, // Kategori
+                    { wch: 35 }  // Catatan
+                ];
+
+                ws2['!cols'] = [
+                    { wch: 28 }, // Metrik
+                    { wch: 18 }, // Sistolik
+                    { wch: 18 }, // Diastolik
+                    { wch: 16 }, // Pulse
+                    { wch: 28 }  // Keterangan
+                ];
+
+                XLSX.utils.book_append_sheet(wb, ws1, 'Riwayat Tekanan Darah');
+                XLSX.utils.book_append_sheet(wb, ws2, 'Ringkasan Statistik');
+
+                const filename = `Laporan_Tekanan_Darah_${getTodayDateString()}.xlsx`;
+                XLSX.writeFile(wb, filename);
+
+                showToast(`File Excel "${filename}" berhasil diunduh!`, 'success');
+            } catch (error) {
+                console.error('Export Excel Error:', error);
+                showToast('Terjadi kesalahan saat membuat file Excel.', 'error');
+            }
+        }
+
+        // ==========================================
+        // 8. HELPER FORMATTER & UI NOTIFICATIONS
+        // ==========================================
+        function formatDateID(dateStr) {
+            if (!dateStr) return '-';
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+        }
+
+        function formatDateShort(dateStr) {
+            if (!dateStr) return '-';
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]}`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function toggleInfoModal(show) {
+            const modal = document.getElementById('info-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            okBtn.onclick = () => {
+                closeModal();
+                onConfirm();
+            };
+
+            cancelBtn.onclick = closeModal;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let iconClass = 'fa-circle-check text-emerald-500';
+            let borderClass = 'border-emerald-200';
+            if (type === 'error') {
+                iconClass = 'fa-circle-exclamation text-rose-500';
+                borderClass = 'border-rose-200';
+            } else if (type === 'info') {
+                iconClass = 'fa-circle-info text-medical-500';
+                borderClass = 'border-medical-200';
+            }
+
+            toast.className = `pointer-events-auto bg-white border ${borderClass} shadow-lg rounded-xl p-3.5 flex items-center gap-3 transform transition-all duration-300 translate-y-0 opacity-100`;
+            toast.innerHTML = `
+                <i class="fa-solid ${iconClass} text-lg flex-shrink-0"></i>
+                <p class="text-xs sm:text-sm font-medium text-slate-800">${escapeHtml(message)}</p>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 9. INISIALISASI APLIKASI
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initPWAManifest();
+            loadData();
+            initFormDefaults();
+            updateAllUI();
+        });
+
+        // Tutup modal dengan tombol Escape atau klik di luar kotak
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            toggleInfoModal(false);
+            const cm = document.getElementById('confirm-modal');
+            cm.classList.add('hidden');
+            cm.classList.remove('flex');
+        });
+        ['info-modal', 'confirm-modal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', (e) => {
+                if (e.target.id === id) {
+                    e.target.classList.add('hidden');
+                    e.target.classList.remove('flex');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
