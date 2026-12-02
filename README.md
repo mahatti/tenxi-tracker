@@ -26,6 +26,16 @@ npm start
 - Impor dari Excel/CSV: kolom Tanggal, Sesi, Sistolik, Diastolik, Nadi (Catatan opsional). File hasil export
   bisa langsung diimpor kembali; catatan dengan tanggal & sesi yang sudah ada tidak diubah.
 
+## Aplikasi di layar utama (PWA)
+
+TensiTrack bisa dipasang seperti aplikasi: menu akun → **Pasang di layar utama**
+(Android/Chrome langsung memasang; iPhone menampilkan petunjuk Safari → Bagikan → Tambahkan ke Layar Utama).
+
+- `src/app/manifest.ts` — nama, warna, ikon aplikasi
+- `public/sw.js` — service worker (aktif di produksi saja): halaman tetap bisa dibuka tanpa internet,
+  data tetap diambil langsung dari Supabase
+- Ikon dibuat dari logo dengan `node scripts/generate-icons.mjs`
+
 ## Database (Supabase)
 
 Data disimpan di tabel `readings` pada Supabase (Postgres) dan hanya bisa dibaca pemiliknya (Row Level Security).
