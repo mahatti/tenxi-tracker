@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 const AuthGate = dynamic(() => import("./AuthGate"), {
   ssr: false,
   loading: () => (
-    <div className="flex-grow flex items-center justify-center text-sm text-slate-400">Memuat TensiTrack…</div>
+    <div className="flex flex-grow items-center justify-center text-base text-muted">Memuat TensiTrack…</div>
   ),
 });
 

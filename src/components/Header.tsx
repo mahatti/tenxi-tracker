@@ -1,60 +1,165 @@
-import { FileSpreadsheet, HeartPulse, Info, LogOut } from "lucide-react";
+"use client";
 
-export default function Header({
-  onInfo,
-  onExport,
-  email,
-  onSignOut,
-}: {
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import {
+  BookOpen,
+  Download,
+  FileSpreadsheet,
+  FileUp,
+  HeartPulse,
+  LogOut,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { formatDayLong, todayString } from "@/lib/bp";
+
+export interface MenuActions {
   onInfo: () => void;
   onExport: () => void;
-  email?: string;
+  onImportExcel: (file: File) => void;
+  onBackup: () => void;
+  onRestore: (file: File) => void;
+  onSample: () => void;
+  onReset: () => void;
   onSignOut: () => void;
-}) {
-  return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-medical-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-medical-500/20">
-            <HeartPulse className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">TensiTrack</h1>
-              <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-medical-50 text-medical-700 border border-medical-200 rounded-full">
-                Medis Harian
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">Pemantau Tekanan Darah & Pulse (Pagi & Malam)</p>
-          </div>
-        </div>
+}
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={onInfo}
-            title="Lihat Panduan Kategori Medis"
-            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5"
-          >
-            <Info className="w-4 h-4 text-medical-600" />
-            <span className="hidden md:inline">Panduan Kategori</span>
-          </button>
-          <button
-            onClick={onExport}
-            className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm shadow-emerald-600/20 transition flex items-center gap-2"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Export Excel (.xlsx)</span>
-          </button>
-          <button
-            onClick={onSignOut}
-            title={email ? `Keluar (${email})` : "Keluar"}
-            className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5"
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden lg:inline max-w-[160px] truncate">{email ?? "Keluar"}</span>
-          </button>
+/** Nama sapaan dari metadata akun, atau bagian depan email. */
+export function displayName(email?: string, metaName?: unknown): string {
+  if (typeof metaName === "string" && metaName.trim()) return metaName.trim();
+  const local = (email ?? "").split("@")[0].replace(/[._\-\d]+/g, " ").trim();
+  if (!local) return "";
+  return local.charAt(0).toUpperCase() + local.slice(1);
+}
+
+export default function Header({ name, email, actions }: { name: string; email?: string; actions: MenuActions }) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const excelRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  function pick(fn: () => void) {
+    setOpen(false);
+    fn();
+  }
+
+  const fileHandler = (fn: (file: File) => void) => (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // agar file yang sama bisa dipilih lagi
+    if (file) fn(file);
+  };
+
+  return (
+    <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 pt-5 pb-2 sm:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white sm:flex">
+          <HeartPulse className="h-6 w-6" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm text-muted">{formatDayLong(todayString())}</p>
+          <h1 className="truncate text-xl font-semibold text-ink sm:text-2xl">{name ? `Halo, ${name}` : "Halo"}</h1>
         </div>
       </div>
+
+      <div ref={menuRef} className="relative">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Menu akun"
+          aria-expanded={open}
+          aria-haspopup="menu"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-lg font-semibold text-brand-600 transition hover:bg-brand-100"
+        >
+          {(name || email || "?").charAt(0).toUpperCase()}
+        </button>
+
+        {open && (
+          <div
+            role="menu"
+            className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl bg-white p-2 shadow-xl ring-1 ring-line"
+          >
+            {email && <p className="truncate px-3 pt-2 pb-3 text-sm text-muted">{email}</p>}
+            <MenuItem icon={<BookOpen />} onClick={() => pick(actions.onInfo)}>
+              Panduan kategori
+            </MenuItem>
+            <MenuItem icon={<FileSpreadsheet />} onClick={() => pick(actions.onExport)}>
+              Ekspor ke Excel
+            </MenuItem>
+            <MenuItem icon={<FileUp />} onClick={() => pick(() => excelRef.current?.click())}>
+              Impor dari Excel
+            </MenuItem>
+            <MenuItem icon={<Download />} onClick={() => pick(actions.onBackup)}>
+              Simpan cadangan
+            </MenuItem>
+            <MenuItem icon={<Upload />} onClick={() => pick(() => fileRef.current?.click())}>
+              Pulihkan cadangan
+            </MenuItem>
+            <MenuItem icon={<Sparkles />} onClick={() => pick(actions.onSample)}>
+              Isi data contoh
+            </MenuItem>
+            <div className="my-1 h-px bg-line" />
+            <MenuItem icon={<Trash2 />} danger onClick={() => pick(actions.onReset)}>
+              Hapus semua data
+            </MenuItem>
+            <MenuItem icon={<LogOut />} onClick={() => pick(actions.onSignOut)}>
+              Keluar
+            </MenuItem>
+          </div>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={fileHandler(actions.onRestore)}
+        />
+        <input
+          ref={excelRef}
+          type="file"
+          accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+          className="hidden"
+          onChange={fileHandler(actions.onImportExcel)}
+        />
+      </div>
     </header>
+  );
+}
+
+function MenuItem({
+  icon,
+  children,
+  onClick,
+  danger = false,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      role="menuitem"
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] transition hover:bg-cream [&_svg]:h-5 [&_svg]:w-5 ${
+        danger ? "text-[#a32d2d]" : "text-ink [&_svg]:text-muted"
+      }`}
+    >
+      {icon}
+      {children}
+    </button>
   );
 }

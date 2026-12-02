@@ -23,6 +23,8 @@ npm start
 - Kartu ringkasan, grafik tren dengan filter rentang & sesi, simpan grafik sebagai PNG
 - Tabel riwayat dengan pencarian, edit, dan hapus
 - Export Excel (.xlsx), Backup/Restore JSON
+- Impor dari Excel/CSV: kolom Tanggal, Sesi, Sistolik, Diastolik, Nadi (Catatan opsional). File hasil export
+  bisa langsung diimpor kembali; catatan dengan tanggal & sesi yang sudah ada tidak diubah.
 
 ## Database (Supabase)
 

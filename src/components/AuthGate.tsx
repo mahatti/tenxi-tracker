@@ -19,7 +19,7 @@ export default function AuthGate() {
 
   if (!isSupabaseConfigured) return <SetupNotice />;
   if (session === undefined) {
-    return <div className="flex-grow flex items-center justify-center text-sm text-slate-400">Memuat TensiTrack…</div>;
+    return <div className="flex flex-grow items-center justify-center text-base text-muted">Memuat TensiTrack…</div>;
   }
   if (!session) return <AuthScreen />;
   return <Tracker key={session.user.id} user={session.user} />;
@@ -27,18 +27,19 @@ export default function AuthGate() {
 
 function SetupNotice() {
   return (
-    <div className="flex-grow flex items-center justify-center p-4">
-      <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-medical-600 to-teal-500 text-white flex items-center justify-center">
-            <HeartPulse className="w-5 h-5" />
-          </div>
-          <h1 className="text-lg font-bold text-slate-900">Supabase belum terhubung</h1>
+    <div className="flex flex-grow items-center justify-center p-4">
+      <div className="w-full max-w-lg space-y-3 rounded-3xl bg-white p-6">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-600 text-white">
+            <HeartPulse className="h-6 w-6" />
+          </span>
+          <h1 className="text-xl font-semibold text-ink">Supabase belum terhubung</h1>
         </div>
-        <p className="text-sm text-slate-600">
-          Buat file <code className="px-1 rounded bg-slate-100">.env.local</code> di folder proyek (salin dari{" "}
-          <code className="px-1 rounded bg-slate-100">.env.example</code>), isi URL dan publishable key dari Supabase,
-          lalu jalankan ulang <code className="px-1 rounded bg-slate-100">npm run dev</code>.
+        <p className="text-[15px] leading-relaxed text-muted">
+          Isi <code className="rounded bg-cream px-1">NEXT_PUBLIC_SUPABASE_URL</code> dan{" "}
+          <code className="rounded bg-cream px-1">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> di{" "}
+          <code className="rounded bg-cream px-1">.env.local</code> (atau Environment Variables di Vercel), lalu jalankan
+          ulang atau deploy ulang.
         </p>
       </div>
     </div>

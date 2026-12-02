@@ -12,7 +12,7 @@ import {
   type ChartOptions,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { AreaChart, ChartLine, ImageDown } from "lucide-react";
+import { AreaChart, ImageDown } from "lucide-react";
 import {
   type BPRecord,
   classifyBloodPressure,
@@ -25,8 +25,9 @@ import { downloadCanvasPng } from "@/lib/export";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 
-const selectCls =
-  "px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-medical-500";
+const SYS = "#0f6e56";
+const DIA = "#5dcaa5";
+const PULSE = "#ba7517";
 
 function dataset(label: string, color: string, data: number[], dashed = false) {
   return {
@@ -34,13 +35,13 @@ function dataset(label: string, color: string, data: number[], dashed = false) {
     data,
     borderColor: color,
     backgroundColor: color,
-    borderWidth: dashed ? 2 : 2.5,
+    borderWidth: dashed ? 2 : 3,
     borderDash: dashed ? [5, 5] : undefined,
     pointBackgroundColor: color,
     pointBorderColor: "#ffffff",
-    pointBorderWidth: 1.5,
-    pointRadius: dashed ? 3.5 : 4,
-    pointHoverRadius: dashed ? 5.5 : 6,
+    pointBorderWidth: 2,
+    pointRadius: dashed ? 3 : 4.5,
+    pointHoverRadius: dashed ? 5 : 7,
     tension: 0.3,
   };
 }
@@ -69,11 +70,11 @@ export default function TrendChart({
   }, [records, range, sessionFilter]);
 
   const data: ChartData<"line"> = {
-    labels: filtered.map((r) => `${formatDateShort(r.date)} (${r.session === "Pagi" ? "P" : "M"})`),
+    labels: filtered.map((r) => `${formatDateShort(r.date)} ${r.session === "Pagi" ? "pagi" : "malam"}`),
     datasets: [
-      dataset("Sistolik (mmHg)", "#f43f5e", filtered.map((r) => r.systolic)),
-      dataset("Diastolik (mmHg)", "#3b82f6", filtered.map((r) => r.diastolic)),
-      dataset("Pulse (bpm)", "#10b981", filtered.map((r) => r.pulse), true),
+      dataset("Sistolik (mmHg)", SYS, filtered.map((r) => r.systolic)),
+      dataset("Diastolik (mmHg)", DIA, filtered.map((r) => r.diastolic)),
+      dataset("Nadi (bpm)", PULSE, filtered.map((r) => r.pulse), true),
     ],
   };
 
@@ -84,11 +85,11 @@ export default function TrendChart({
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: "rgba(15, 23, 42, 0.92)",
-        titleFont: { family: "Inter", size: 12, weight: "bold" },
-        bodyFont: { family: "Inter", size: 12 },
+        backgroundColor: "rgba(43, 38, 34, 0.95)",
+        titleFont: { family: "Inter", size: 14, weight: "bold" },
+        bodyFont: { family: "Inter", size: 13 },
         padding: 12,
-        cornerRadius: 10,
+        cornerRadius: 12,
         callbacks: {
           title: (ctx) => {
             const rec = filtered[ctx[0].dataIndex];
@@ -106,13 +107,14 @@ export default function TrendChart({
     scales: {
       x: {
         grid: { display: false },
-        ticks: { font: { family: "Inter", size: 11 }, color: "#64748b", maxRotation: 45, minRotation: 0 },
+        ticks: { font: { family: "Inter", size: 12 }, color: "#6e645b", maxRotation: 0, autoSkipPadding: 12 },
       },
       y: {
         suggestedMin: 50,
         suggestedMax: 160,
-        grid: { color: "#f1f5f9" },
-        ticks: { font: { family: "Inter", size: 11 }, color: "#64748b" },
+        grid: { color: "#eee7de" },
+        border: { display: false },
+        ticks: { font: { family: "Inter", size: 12 }, color: "#6e645b" },
       },
     },
   };
@@ -120,80 +122,92 @@ export default function TrendChart({
   function handleDownload() {
     const canvas = chartRef.current?.canvas;
     if (!canvas || filtered.length === 0) {
-      onToast("Belum ada grafik kurva untuk disimpan.", "error");
+      onToast("Belum ada grafik untuk disimpan.", "error");
       return;
     }
-    downloadCanvasPng(canvas, `Kurva_Tekanan_Darah_${todayString()}.png`);
-    onToast("Gambar grafik kurva berhasil diunduh!", "success");
+    downloadCanvasPng(canvas, `Grafik_Tekanan_Darah_${todayString()}.png`);
+    onToast("Gambar grafik diunduh.", "success");
   }
 
+  const seg = (active: boolean) =>
+    `rounded-xl py-2 text-sm transition ${
+      active ? "bg-white font-semibold text-ink shadow-sm" : "font-medium text-muted hover:text-ink"
+    }`;
+
   return (
-    <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6 flex flex-col">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <ChartLine className="w-4 h-4 text-medical-600" />
-            Kurva Tren Tekanan Darah & Pulse
-          </h2>
-          <p className="text-xs text-slate-500">Visualisasi fluktuasi Sistol, Diastol, dan Detak Jantung</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Rentang waktu" value={range} onChange={(e) => setRange(e.target.value)} className={selectCls}>
-            <option value="7">7 Hari Terakhir</option>
-            <option value="14">14 Hari Terakhir</option>
-            <option value="30">30 Hari Terakhir</option>
-            <option value="all">Semua Data</option>
-          </select>
-          <select
-            aria-label="Filter sesi grafik"
-            value={sessionFilter}
-            onChange={(e) => setSessionFilter(e.target.value)}
-            className={selectCls}
-          >
-            <option value="all">Semua Sesi (Pagi & Malam)</option>
-            <option value="Pagi">Sesi Pagi Saja</option>
-            <option value="Malam">Sesi Malam Saja</option>
-          </select>
-          <button
-            onClick={handleDownload}
-            title="Simpan Gambar Grafik Kurva"
-            className="px-3 py-1.5 bg-medical-50 hover:bg-medical-100 text-medical-700 border border-medical-200/70 rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
-          >
-            <ImageDown className="w-3.5 h-3.5" />
-            Simpan Grafik
+    <section aria-labelledby="grafik-title" className="flex flex-col rounded-3xl bg-white p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="grafik-title" className="text-xl font-semibold text-ink">
+          Grafik
+        </h2>
+        <button
+          onClick={handleDownload}
+          aria-label="Simpan gambar grafik"
+          title="Simpan gambar grafik"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-cream text-muted transition hover:text-ink"
+        >
+          <ImageDown className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="mt-3 grid grid-cols-4 gap-1 rounded-2xl bg-cream p-1" role="group" aria-label="Rentang waktu">
+        {[
+          ["7", "7 hari"],
+          ["14", "14 hari"],
+          ["30", "30 hari"],
+          ["all", "Semua"],
+        ].map(([v, label]) => (
+          <button key={v} onClick={() => setRange(v)} aria-pressed={range === v} className={seg(range === v)}>
+            {label}
           </button>
-        </div>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-cream p-1" role="group" aria-label="Sesi">
+        {[
+          ["all", "Semua sesi"],
+          ["Pagi", "Pagi"],
+          ["Malam", "Malam"],
+        ].map(([v, label]) => (
+          <button
+            key={v}
+            onClick={() => setSessionFilter(v)}
+            aria-pressed={sessionFilter === v}
+            className={seg(sessionFilter === v)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 mb-3 text-xs">
-        <Legend color="bg-rose-500" label="Sistolik (mmHg)" />
-        <Legend color="bg-blue-500" label="Diastolik (mmHg)" />
-        <div className="flex items-center gap-1.5">
-          <span className="w-4 border-t-2 border-dashed border-emerald-500 inline-block" />
-          <span className="font-medium text-slate-700">Pulse (bpm)</span>
-        </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+        <Legend color={SYS} label="Sistolik" />
+        <Legend color={DIA} label="Diastolik" />
+        <Legend color={PULSE} label="Nadi" dashed />
       </div>
 
-      <div className="relative flex-grow min-h-[280px] sm:min-h-[320px] w-full">
+      <div className="relative mt-3 min-h-[260px] w-full flex-grow sm:min-h-[320px]">
         {filtered.length > 0 ? (
           <Line ref={chartRef} data={data} options={options} />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 bg-slate-50/60 rounded-xl text-center px-4">
-            <AreaChart className="w-8 h-8 mb-2 text-slate-300" />
-            <p className="text-sm font-medium">Tidak ada data untuk ditampilkan pada grafik</p>
-            <p className="text-xs">Silakan tambah data pengukuran baru</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-cream-soft px-4 text-center text-muted">
+            <AreaChart className="mb-2 h-8 w-8 text-faint" />
+            <p className="text-[15px] font-medium">Belum ada data pada rentang ini</p>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Legend({ color, label, dashed = false }: { color: string; label: string; dashed?: boolean }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={`w-3 h-3 rounded-full inline-block ${color}`} />
-      <span className="font-medium text-slate-700">{label}</span>
-    </div>
+    <span className="flex items-center gap-1.5">
+      <span
+        className="inline-block w-4"
+        style={{ borderTop: `3px ${dashed ? "dashed" : "solid"} ${color}` }}
+        aria-hidden
+      />
+      {label}
+    </span>
   );
 }

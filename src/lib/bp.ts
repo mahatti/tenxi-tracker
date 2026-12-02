@@ -13,19 +13,24 @@ export interface BPRecord {
 }
 
 export interface Category {
+  /** Nama lengkap, untuk Excel & tooltip. */
   label: string;
+  /** Nama singkat untuk label berwarna. */
   shortLabel: string;
+  /** Warna label (latar + teks). */
   badgeClass: string;
+  /** Warna kotak penjelasan (latar + teks). */
   boxClass: string;
+  /** Saran singkat untuk pengguna. */
   desc: string;
 }
 
 export const EMPTY_CATEGORY: Category = {
-  label: "Menunggu Input...",
-  shortLabel: "-",
-  badgeClass: "bg-slate-200 text-slate-600",
-  boxClass: "border-slate-200 bg-slate-50/80",
-  desc: "Masukkan nilai Sistolik dan Diastolik untuk melihat klasifikasi medis secara langsung.",
+  label: "Belum diisi",
+  shortLabel: "Belum diisi",
+  badgeClass: "bg-cream-deep text-muted",
+  boxClass: "bg-cream-soft text-muted",
+  desc: "Isi angka sistolik dan diastolik untuk melihat kategorinya.",
 };
 
 /** Klasifikasi tekanan darah (AHA & Kemenkes RI). */
@@ -38,54 +43,54 @@ export function classifyBloodPressure(sysIn: number | string, diaIn: number | st
   if (sys > 180 || dia > 120) {
     return {
       label: "Krisis Hipertensi",
-      shortLabel: "Krisis Hipertensi",
-      badgeClass: "bg-red-900 text-white",
-      boxClass: "border-red-300 bg-red-50",
-      desc: "PERINGATAN MEDIS: Tekanan darah sangat tinggi! Segera istirahat dan hubungi dokter atau layanan darurat.",
+      shortLabel: "Krisis",
+      badgeClass: "bg-[#a32d2d] text-white",
+      boxClass: "bg-[#fcebeb] text-[#791f1f]",
+      desc: "Sangat tinggi. Istirahat, ukur ulang 5 menit lagi, dan segera hubungi dokter atau layanan darurat.",
     };
   }
   if (sys >= 140 || dia >= 90) {
     return {
       label: "Hipertensi Tahap 2",
-      shortLabel: "Hipertensi Tahap 2",
-      badgeClass: "bg-rose-100 text-rose-800 border border-rose-200",
-      boxClass: "border-rose-200 bg-rose-50/60",
-      desc: "Tekanan darah tinggi tahap 2. Disarankan berkonsultasi dengan dokter untuk evaluasi pengobatan dan pola hidup.",
+      shortLabel: "Hipertensi 2",
+      badgeClass: "bg-[#fcebeb] text-[#791f1f]",
+      boxClass: "bg-[#fcebeb] text-[#791f1f]",
+      desc: "Tinggi. Sebaiknya konsultasikan ke dokter untuk evaluasi pengobatan.",
     };
   }
   if (sys >= 130 || dia >= 80) {
     return {
       label: "Hipertensi Tahap 1",
-      shortLabel: "Hipertensi Tahap 1",
-      badgeClass: "bg-orange-100 text-orange-800 border border-orange-200",
-      boxClass: "border-orange-200 bg-orange-50/60",
-      desc: "Tekanan darah sedikit tinggi (Tahap 1). Perhatikan asupan garam, kelola stres, dan pantau rutin pagi & malam.",
+      shortLabel: "Hipertensi 1",
+      badgeClass: "bg-[#faece7] text-[#712b13]",
+      boxClass: "bg-[#faece7] text-[#712b13]",
+      desc: "Sedikit tinggi. Kurangi garam, kelola stres, dan pantau rutin pagi dan malam.",
     };
   }
   if (sys >= 120) {
     return {
-      label: "Pra-hipertensi (Elevated)",
-      shortLabel: "Pra-hipertensi",
-      badgeClass: "bg-amber-100 text-amber-800 border border-amber-200",
-      boxClass: "border-amber-200 bg-amber-50/60",
-      desc: "Tekanan sistolik mulai meningkat. Pertahankan pola makan sehat dan olahraga teratur agar kembali normal.",
+      label: "Pra-hipertensi (Meningkat)",
+      shortLabel: "Meningkat",
+      badgeClass: "bg-[#faeeda] text-[#633806]",
+      boxClass: "bg-[#faeeda] text-[#633806]",
+      desc: "Sedikit di atas normal. Kurangi garam dan istirahat cukup.",
     };
   }
   if (sys < 90 || dia < 60) {
     return {
       label: "Hipotensi (Rendah)",
       shortLabel: "Hipotensi",
-      badgeClass: "bg-sky-100 text-sky-800 border border-sky-200",
-      boxClass: "border-sky-200 bg-sky-50/60",
-      desc: "Tekanan darah di bawah batas normal. Pastikan tubuh terhidrasi dengan baik dan waspadai gejala pusing.",
+      badgeClass: "bg-[#e6f1fb] text-[#0c447c]",
+      boxClass: "bg-[#e6f1fb] text-[#0c447c]",
+      desc: "Di bawah normal. Minum cukup air dan waspadai rasa pusing.",
     };
   }
   return {
     label: "Normal",
     shortLabel: "Normal",
-    badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-200",
-    boxClass: "border-emerald-200 bg-emerald-50/60",
-    desc: "Tekanan darah berada pada rentang optimal. Pertahankan gaya hidup sehat Anda!",
+    badgeClass: "bg-[#eaf3de] text-[#27500a]",
+    boxClass: "bg-[#eaf3de] text-[#27500a]",
+    desc: "Dalam batas sehat. Pertahankan pola hidup sehat.",
   };
 }
 
@@ -110,6 +115,28 @@ export function formatDateShort(dateStr: string): string {
   const p = dateStr?.split("-");
   if (!p || p.length !== 3) return dateStr || "-";
   return `${parseInt(p[2], 10)} ${MONTHS[parseInt(p[1], 10) - 1]}`;
+}
+
+const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const MONTHS_LONG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+/** "Selasa, 2 Desember" (tahun ditambahkan jika bukan tahun ini). */
+export function formatDayLong(dateStr: string): string {
+  const p = dateStr?.split("-").map(Number);
+  if (!p || p.length !== 3) return dateStr || "-";
+  const d = new Date(p[0], p[1] - 1, p[2]);
+  const year = p[0] !== new Date().getFullYear() ? ` ${p[0]}` : "";
+  return `${DAYS[d.getDay()]}, ${p[2]} ${MONTHS_LONG[p[1] - 1]}${year}`;
+}
+
+/** "Hari ini", "Kemarin", atau tanggal lengkap ("29 Nov" jika short). */
+export function formatRelativeDay(dateStr: string, short = false): string {
+  const today = todayString();
+  if (dateStr === today) return "Hari ini";
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (dateStr === toDateString(y)) return "Kemarin";
+  return short ? formatDateShort(dateStr) : formatDayLong(dateStr);
 }
 
 // ---------- Urutan & statistik ----------

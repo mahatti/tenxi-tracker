@@ -4,31 +4,24 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* "Hangat dan lembut": krem, kartu putih, hijau tua untuk aksi */
 @theme {
-  --color-medical-50: #f0f7ff;
-  --color-medical-100: #e0effe;
-  --color-medical-200: #bae0fd;
-  --color-medical-500: #0ea5e9;
-  --color-medical-600: #0284c7;
-  --color-medical-700: #0369a1;
-  --color-medical-800: #075985;
-  --color-medical-900: #0c4a6e;
+  --color-cream: #f6f1ea;
+  --color-cream-deep: #ede5da;
+  --color-cream-soft: #faf6f0;
+  --color-ink: #2b2622;
+  --color-muted: #6e645b;
+  --color-faint: #b4aba2;
+  --color-line: #eee7de;
+  --color-brand-50: #e1f5ee;
+  --color-brand-100: #9fe1cb;
+  --color-brand-300: #5dcaa5;
+  --color-brand-600: #0f6e56;
+  --color-brand-700: #085041;
 }
 
-/* Scrollbar halus */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Hilangkan panah default input number */
@@ -45,4 +38,9 @@ input[type="number"] {
 button:not(:disabled),
 label[role="button"] {
   cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 2px;
 }

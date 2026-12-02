@@ -1,20 +1,21 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { HeartPulse, LoaderCircle, LogIn, UserPlus } from "lucide-react";
+import { HeartPulse, LoaderCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { btnPrimary } from "./ui";
 
 function authError(message: string): string {
-  if (/invalid login credentials/i.test(message)) return "Email atau password salah.";
+  if (/invalid login credentials/i.test(message)) return "Email atau kata sandi salah.";
   if (/email not confirmed/i.test(message)) return "Email belum dikonfirmasi. Buka link konfirmasi yang dikirim ke email Anda.";
   if (/already registered/i.test(message)) return "Email ini sudah terdaftar. Silakan masuk.";
-  if (/at least 6 characters|password should be/i.test(message)) return "Password minimal 6 karakter.";
+  if (/at least 6 characters|password should be/i.test(message)) return "Kata sandi minimal 6 karakter.";
   if (/rate limit/i.test(message)) return "Terlalu banyak percobaan. Coba lagi beberapa saat lagi.";
   return message;
 }
 
-const inputCls =
-  "w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-medical-500 focus:bg-white transition";
+const fieldCls = "block rounded-2xl bg-cream px-4 py-3 focus-within:ring-2 focus-within:ring-brand-600";
+const inputCls = "w-full bg-transparent text-base text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none";
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -48,86 +49,80 @@ export default function AuthScreen() {
     setBusy(false);
   }
 
+  function switchTo(m: "login" | "register") {
+    setMode(m);
+    setError("");
+    setInfo("");
+  }
+
+  const tab = (m: "login" | "register", label: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={mode === m}
+      onClick={() => switchTo(m)}
+      className={`rounded-xl py-2.5 text-base transition ${
+        mode === m ? "bg-white font-semibold text-ink shadow-sm" : "font-medium text-muted hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <div className="flex-grow flex items-center justify-center p-4">
-      <div className="max-w-sm w-full">
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-medical-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-medical-500/20 mb-3">
-            <HeartPulse className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">TensiTrack</h1>
-          <p className="text-sm text-slate-500">Pemantau Tekanan Darah & Pulse</p>
+    <main className="flex flex-grow items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 text-center">
+          <span className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-600 text-white">
+            <HeartPulse className="h-9 w-9" />
+          </span>
+          <h1 className="mt-3 text-3xl font-semibold text-ink">TensiTrack</h1>
+          <p className="mt-1 text-base text-muted">Catat tensi pagi dan malam, pantau perkembangannya.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-          <h2 className="text-base font-bold text-slate-900">{mode === "login" ? "Masuk ke akun" : "Buat akun baru"}</h2>
+        <form onSubmit={handleSubmit} className="space-y-3 rounded-3xl bg-white p-5">
+          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream p-1">
+            {tab("login", "Masuk")}
+            {tab("register", "Daftar")}
+          </div>
 
-          <div>
-            <label htmlFor="auth-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Email
-            </label>
+          <label className={fieldCls}>
+            <span className="block text-sm text-muted">Email</span>
             <input
-              id="auth-email"
               type="email"
               required
               autoComplete="email"
+              placeholder="nama@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={inputCls}
             />
-          </div>
-          <div>
-            <label htmlFor="auth-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Password
-            </label>
+          </label>
+          <label className={fieldCls}>
+            <span className="block text-sm text-muted">Kata sandi</span>
             <input
-              id="auth-password"
               type="password"
               required
               minLength={6}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
+              placeholder={mode === "login" ? "••••••••" : "Minimal 6 karakter"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className={inputCls}
             />
-          </div>
+          </label>
 
-          {error && <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>}
-          {info && (
-            <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{info}</p>
-          )}
+          {error && <p className="rounded-2xl bg-[#fcebeb] px-4 py-3 text-[15px] text-[#791f1f]">{error}</p>}
+          {info && <p className="rounded-2xl bg-[#eaf3de] px-4 py-3 text-[15px] text-[#27500a]">{info}</p>}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-medical-600 hover:bg-medical-700 disabled:opacity-60 shadow-md shadow-medical-600/20 transition flex items-center justify-center gap-2"
-          >
-            {busy ? (
-              <LoaderCircle className="w-4 h-4 animate-spin" />
-            ) : mode === "login" ? (
-              <LogIn className="w-4 h-4" />
-            ) : (
-              <UserPlus className="w-4 h-4" />
-            )}
-            {mode === "login" ? "Masuk" : "Daftar"}
+          <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
+            {busy && <LoaderCircle className="h-5 w-5 animate-spin" />}
+            {mode === "login" ? "Masuk" : "Buat akun"}
           </button>
-
-          <p className="text-xs text-center text-slate-500">
-            {mode === "login" ? "Belum punya akun?" : "Sudah punya akun?"}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setMode(mode === "login" ? "register" : "login");
-                setError("");
-                setInfo("");
-              }}
-              className="font-semibold text-medical-700 hover:underline"
-            >
-              {mode === "login" ? "Daftar" : "Masuk"}
-            </button>
-          </p>
         </form>
+
+        <p className="mt-4 text-center text-sm text-muted">Data tersimpan aman dan hanya bisa dilihat oleh Anda.</p>
       </div>
-    </div>
+    </main>
   );
 }

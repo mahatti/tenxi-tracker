@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Circle, CircleCheck, LoaderCircle, Moon, PenLine, Plus, Save, Sun } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Check, HeartPulse, LoaderCircle, Moon, Sun } from "lucide-react";
 import { type BPRecord, type Session, classifyBloodPressure, todayString } from "@/lib/bp";
+import { btnPrimary, SheetHeader } from "./ui";
 
 export interface FormValues {
   date: string;
@@ -14,7 +15,7 @@ export interface FormValues {
 }
 
 /** Pilih sesi yang belum diisi; jika keduanya kosong, ikuti jam (sebelum 15:00 = Pagi). */
-function detectSession(records: BPRecord[], date: string): Session {
+export function detectSession(records: BPRecord[], date: string): Session {
   const hasPagi = records.some((r) => r.date === date && r.session === "Pagi");
   const hasMalam = records.some((r) => r.date === date && r.session === "Malam");
   if (hasPagi && !hasMalam) return "Malam";
@@ -22,10 +23,7 @@ function detectSession(records: BPRecord[], date: string): Session {
   return new Date().getHours() < 15 ? "Pagi" : "Malam";
 }
 
-const inputBase =
-  "w-full bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:bg-white transition";
-
-function NumberField({
+function BigNumber({
   id,
   label,
   hint,
@@ -33,7 +31,6 @@ function NumberField({
   placeholder,
   min,
   max,
-  ring,
   value,
   onChange,
 }: {
@@ -44,16 +41,16 @@ function NumberField({
   placeholder: string;
   min: number;
   max: number;
-  ring: string;
   value: string;
   onChange: (v: string) => void;
 }) {
   return (
-    <div>
-      <label htmlFor={id} className="block text-xs font-semibold text-slate-700 mb-1">
-        {label} <span className="text-[10px] font-normal text-slate-400">({hint})</span>
+    <div className="flex items-center justify-between gap-4 py-3">
+      <label htmlFor={id} className="min-w-0">
+        <span className="block text-base font-semibold text-ink">{label}</span>
+        <span className="block text-sm text-muted">{hint}</span>
       </label>
-      <div className="relative">
+      <div className="flex items-baseline gap-2">
         <input
           id={id}
           type="number"
@@ -63,12 +60,10 @@ function NumberField({
           max={max}
           placeholder={placeholder}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${inputBase} px-3 py-2.5 pr-10 text-base font-bold text-slate-900 ${ring}`}
+          onChange={(e) => onChange(e.target.value.slice(0, 3))}
+          className="w-24 rounded-none border-b-2 border-line bg-transparent pb-0.5 text-right text-4xl font-semibold tracking-tight text-ink placeholder:text-[#d9d0c6] focus:border-brand-600 focus:outline-none focus-visible:outline-none"
         />
-        <span className="absolute right-2.5 bottom-3 text-[10px] font-medium text-slate-400 pointer-events-none">
-          {unit}
-        </span>
+        <span className="w-11 text-sm text-muted">{unit}</span>
       </div>
     </div>
   );
@@ -77,32 +72,27 @@ function NumberField({
 export default function RecordForm({
   records,
   editing,
+  initialSession,
   busy = false,
   onSubmit,
-  onCancelEdit,
+  onClose,
 }: {
   records: BPRecord[];
   editing: BPRecord | null;
+  initialSession?: Session;
   busy?: boolean;
   onSubmit: (values: FormValues) => void;
-  onCancelEdit: () => void;
+  onClose: () => void;
 }) {
   const [date, setDate] = useState(() => editing?.date ?? todayString());
-  const [session, setSession] = useState<Session>(() => editing?.session ?? detectSession(records, todayString()));
+  const [session, setSession] = useState<Session>(() => editing?.session ?? initialSession ?? detectSession(records, todayString()));
   const [systolic, setSystolic] = useState(editing ? String(editing.systolic) : "");
   const [diastolic, setDiastolic] = useState(editing ? String(editing.diastolic) : "");
   const [pulse, setPulse] = useState(editing ? String(editing.pulse) : "");
   const [notes, setNotes] = useState(editing?.notes ?? "");
 
-  const formRef = useRef<HTMLFormElement>(null);
-  // Saat masuk mode edit, gulir ke form (penting di layar ponsel)
-  useEffect(() => {
-    if (editing) formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [editing]);
-
   const live = classifyBloodPressure(systolic, diastolic);
-  const hasPagi = records.some((r) => r.date === date && r.session === "Pagi");
-  const hasMalam = records.some((r) => r.date === date && r.session === "Malam");
+  const done = (s: Session) => records.some((r) => r.date === date && r.session === s && r.id !== editing?.id);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -117,167 +107,110 @@ export default function RecordForm({
   }
 
   const sessionBtn = (s: Session) =>
-    `py-2 px-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition ${
-      session === s
-        ? "font-bold bg-white text-slate-900 shadow-sm ring-1 ring-slate-200"
-        : "font-medium text-slate-500 hover:text-slate-800"
+    `flex items-center justify-center gap-2 rounded-xl py-3 text-base transition ${
+      session === s ? "bg-white font-semibold text-ink shadow-sm" : "font-medium text-muted hover:text-ink"
     }`;
 
-  const statusBadge = (label: string, done: boolean) => (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold ${
-        done ? "bg-emerald-100 text-emerald-700" : "bg-slate-200/70 text-slate-500"
-      }`}
-    >
-      {done ? <CircleCheck className="w-3 h-3" /> : <Circle className="w-3 h-3" />} {label}: {done ? "Sudah" : "Belum"}
-    </span>
-  );
-
   return (
-    <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 sm:p-6">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-medical-600 text-white flex items-center justify-center">
-            {editing ? <PenLine className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              {editing ? "Edit Data Pengukuran" : "Catat Pengukuran Baru"}
-            </h2>
-            <p className="text-xs text-slate-500">Input rutin Pagi & Malam setiap hari</p>
-          </div>
+    <form onSubmit={handleSubmit}>
+      <SheetHeader title={editing ? "Ubah catatan" : "Catat tensi"} onClose={onClose} />
+
+      <div className="space-y-3">
+        <label className="block rounded-2xl bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-brand-600">
+          <span className="block text-sm text-muted">Tanggal</span>
+          <input
+            type="date"
+            required
+            max={todayString()}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full bg-transparent text-base font-semibold text-ink focus:outline-none focus-visible:outline-none"
+          />
+        </label>
+
+        <div role="radiogroup" aria-label="Sesi" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream-deep p-1">
+          {(["Pagi", "Malam"] as Session[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={session === s}
+              onClick={() => setSession(s)}
+              className={sessionBtn(s)}
+            >
+              {s === "Pagi" ? <Sun className="h-5 w-5 text-[#ba7517]" /> : <Moon className="h-5 w-5 text-[#534ab7]" />}
+              {s}
+              {done(s) && <Check aria-label="sudah diisi" className="h-4 w-4 text-brand-600" />}
+            </button>
+          ))}
         </div>
-        {editing && (
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            className="text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg"
-          >
-            Batal Edit
-          </button>
+        {done(session) && (
+          <p className="px-1 text-sm text-[#854f0b]">
+            Sesi {session.toLowerCase()} untuk tanggal ini sudah diisi. Menyimpan akan menimpanya.
+          </p>
         )}
-      </div>
 
-      <form id="bp-form" ref={formRef} onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label htmlFor="input-date" className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Tanggal Pengukuran
-            </label>
-            <input
-              id="input-date"
-              type="date"
-              required
-              max={todayString()}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={`${inputBase} px-3.5 py-2.5 text-sm font-medium focus:ring-medical-500`}
-            />
-          </div>
-          <div>
-            <span className="block text-xs font-semibold text-slate-700 mb-1.5">Sesi Pengukuran</span>
-            <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl" role="radiogroup">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={session === "Pagi"}
-                onClick={() => setSession("Pagi")}
-                className={sessionBtn("Pagi")}
-              >
-                <Sun className="w-3.5 h-3.5 text-amber-500" /> Pagi
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={session === "Malam"}
-                onClick={() => setSession("Malam")}
-                className={sessionBtn("Malam")}
-              >
-                <Moon className="w-3.5 h-3.5 text-indigo-500" /> Malam
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex flex-wrap gap-2 items-center justify-between">
-          <span className="text-slate-600">Status tanggal ini:</span>
-          <div className="flex items-center gap-2">
-            {statusBadge("Pagi", hasPagi)}
-            {statusBadge("Malam", hasMalam)}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          <NumberField
+        <div className="divide-y divide-line rounded-2xl bg-white px-4">
+          <BigNumber
             id="input-systolic"
             label="Sistolik"
-            hint="Atas"
+            hint="Angka atas"
             unit="mmHg"
             placeholder="120"
             min={50}
             max={260}
-            ring="focus:ring-rose-500"
             value={systolic}
             onChange={setSystolic}
           />
-          <NumberField
+          <BigNumber
             id="input-diastolic"
             label="Diastolik"
-            hint="Bawah"
+            hint="Angka bawah"
             unit="mmHg"
             placeholder="80"
             min={30}
             max={180}
-            ring="focus:ring-blue-500"
             value={diastolic}
             onChange={setDiastolic}
           />
-          <NumberField
+          <BigNumber
             id="input-pulse"
-            label="Pulse"
-            hint="Nadi"
+            label="Nadi"
+            hint="Detak jantung"
             unit="bpm"
             placeholder="75"
             min={30}
             max={220}
-            ring="focus:ring-emerald-500"
             value={pulse}
             onChange={setPulse}
           />
         </div>
 
-        <div className={`p-3.5 rounded-xl border transition-all duration-200 ${live.boxClass}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-500">Analisis Kategori Otomatis:</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${live.badgeClass}`}>{live.label}</span>
+        <div aria-live="polite" className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${live.boxClass}`}>
+          <HeartPulse className="h-6 w-6 shrink-0" />
+          <div>
+            <p className="text-base font-semibold">{live.shortLabel}</p>
+            <p className="text-sm leading-snug opacity-90">{live.desc}</p>
           </div>
-          <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{live.desc}</p>
         </div>
 
-        <div>
-          <label htmlFor="input-notes" className="block text-xs font-semibold text-slate-700 mb-1.5">
-            Catatan Tambahan <span className="font-normal text-slate-400">(Opsional)</span>
-          </label>
+        <label className="block rounded-2xl bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-brand-600">
+          <span className="block text-sm text-muted">Catatan (opsional)</span>
           <input
-            id="input-notes"
             type="text"
             maxLength={200}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Contoh: Bangun tidur, setelah minum obat, agak pusing..."
-            className={`${inputBase} px-3.5 py-2.5 text-sm focus:ring-medical-500`}
+            placeholder="Setelah minum obat"
+            className="w-full bg-transparent text-base text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none"
           />
-        </div>
+        </label>
+      </div>
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full py-3 px-4 rounded-xl text-sm font-bold text-white bg-medical-600 hover:bg-medical-700 active:scale-[0.99] disabled:opacity-60 shadow-md shadow-medical-600/20 transition flex items-center justify-center gap-2"
-        >
-          {busy ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          {editing ? "Simpan Perubahan" : "Simpan Pengukuran"}
-        </button>
-      </form>
-    </div>
+      <button type="submit" disabled={busy} className={`${btnPrimary} mt-5 w-full`}>
+        {busy && <LoaderCircle className="h-5 w-5 animate-spin" />}
+        {editing ? "Simpan perubahan" : "Simpan"}
+      </button>
+    </form>
   );
 }
