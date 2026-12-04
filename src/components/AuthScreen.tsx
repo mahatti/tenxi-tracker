@@ -3,22 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { HeartPulse, LoaderCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { authError, NAME_MAX } from "@/lib/authErrors";
 import { btnPrimary } from "./ui";
-
-function authError(message: string): string {
-  if (/invalid login credentials/i.test(message)) return "Email atau kata sandi salah.";
-  if (/email not confirmed/i.test(message)) return "Email belum dikonfirmasi. Buka link konfirmasi yang dikirim ke email Anda.";
-  if (/already registered/i.test(message)) return "Email ini sudah terdaftar. Silakan masuk.";
-  if (/at least 6 characters|password should be/i.test(message)) return "Kata sandi minimal 6 karakter.";
-  if (/rate limit/i.test(message)) return "Terlalu banyak percobaan. Coba lagi beberapa saat lagi.";
-  return message;
-}
 
 const fieldCls = "block rounded-2xl bg-cream px-4 py-3 focus-within:ring-2 focus-within:ring-brand-600";
 const inputCls = "w-full bg-transparent text-base text-ink placeholder:text-faint focus:outline-none focus-visible:outline-none";
 
 export default function AuthScreen() {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,7 +31,10 @@ export default function AuthScreen() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin },
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: name.trim() ? { name: name.trim().replace(/\s+/g, " ") } : undefined,
+        },
       });
       if (error) setError(authError(error.message));
       else if (!data.session) {
@@ -86,6 +82,20 @@ export default function AuthScreen() {
             {tab("register", "Daftar")}
           </div>
 
+          {mode === "register" && (
+            <label className={fieldCls}>
+              <span className="block text-sm text-muted">Nama panggilan (opsional)</span>
+              <input
+                type="text"
+                autoComplete="nickname"
+                maxLength={NAME_MAX}
+                placeholder="Bapak"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={inputCls}
+              />
+            </label>
+          )}
           <label className={fieldCls}>
             <span className="block text-sm text-muted">Email</span>
             <input

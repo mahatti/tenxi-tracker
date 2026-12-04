@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   BookOpen,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   FileUp,
@@ -32,17 +33,7 @@ export interface MenuActions {
   onSample: () => void;
   onReset: () => void;
   onSignOut: () => void;
-}
-
-/** Nama sapaan dari metadata akun, atau bagian depan email. */
-export function displayName(email?: string, metaName?: unknown): string {
-  if (typeof metaName === "string" && metaName.trim()) return metaName.trim();
-  const local = (email ?? "")
-    .split("@")[0]
-    .replace(/[._\-\d]+/g, " ")
-    .trim();
-  if (!local) return "";
-  return local.charAt(0).toUpperCase() + local.slice(1);
+  onProfile: () => void;
 }
 
 export default function Header({
@@ -123,11 +114,25 @@ export default function Header({
               role="menu"
               className="absolute right-0 z-40 mt-2 w-72 overflow-hidden rounded-2xl bg-white p-2 shadow-xl ring-1 ring-line"
             >
-              {email && (
-                <p className="truncate px-3 pt-2 pb-3 text-sm text-muted">
-                  {email}
-                </p>
-              )}
+              <button
+                role="menuitem"
+                onClick={() => pick(actions.onProfile)}
+                className="mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-cream"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-600">
+                  {(name || email || "?").charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-ink">
+                    {name || "Profil"}
+                  </span>
+                  <span className="block truncate text-sm text-muted">
+                    {email ? `${email} · Ubah profil` : "Ubah profil"}
+                  </span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-faint" />
+              </button>
+              <div className="mb-1 h-px bg-line" />
               {install !== "installed" && (
                 <MenuItem
                   icon={<Smartphone />}

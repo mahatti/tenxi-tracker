@@ -2,13 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ChartLine, CloudUpload, House, List, LoaderCircle, RefreshCw } from "lucide-react";
+import { ChartLine, ChevronRight, CloudUpload, House, List, LoaderCircle, RefreshCw, UserRound } from "lucide-react";
 import { type BPRecord, type Session, formatDateID, generateSampleData, sanitizeRecords } from "@/lib/bp";
 import { clearLocalRecords, errorMessage, readLocalRecords, useReadings } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import { exportBackup, exportToExcel, importFromExcel } from "@/lib/export";
 import { btnPrimary, btnSoft, ConfirmModal, Modal, Toaster, useToasts, type ConfirmRequest } from "./ui";
-import Header, { displayName } from "./Header";
+import Header from "./Header";
+import ProfileSheet from "./ProfileSheet";
+import { displayName } from "@/lib/authErrors";
 import InfoModal from "./InfoModal";
 import HomePanel from "./HomePanel";
 import RecordForm, { type FormValues } from "./RecordForm";
@@ -29,6 +31,8 @@ export default function Tracker({ user }: { user: User }) {
   const [busy, setBusy] = useState(false);
   const [localRecords, setLocalRecords] = useState(readLocalRecords); // catatan dari versi lama (hanya browser)
 
+  const [profileOpen, setProfileOpen] = useState(false);
+  const hasName = typeof user.user_metadata?.name === "string" && user.user_metadata.name.trim() !== "";
   const name = displayName(user.email, user.user_metadata?.name);
 
   /** Jalankan aksi database dengan status sibuk dan notifikasi. Mengembalikan true jika berhasil. */
@@ -228,6 +232,15 @@ export default function Tracker({ user }: { user: User }) {
       <Toaster toasts={toasts} />
       <ConfirmModal request={confirm} onClose={() => setConfirm(null)} />
       <InfoModal open={infoOpen} onClose={() => setInfoOpen(false)} />
+      <ProfileSheet
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        user={user}
+        onSaved={(msg) => {
+          setProfileOpen(false);
+          showToast(msg, "success");
+        }}
+      />
       <ReadingDetail
         record={detail}
         onClose={() => setDetail(null)}
@@ -260,6 +273,7 @@ export default function Tracker({ user }: { user: User }) {
           onSample: handleSample,
           onReset: handleReset,
           onSignOut: () => supabase?.auth.signOut(),
+          onProfile: () => setProfileOpen(true),
         }}
       />
 
@@ -282,6 +296,20 @@ export default function Tracker({ user }: { user: User }) {
 
         {status === "ready" && (
           <>
+            {!hasName && (
+              <button
+                onClick={() => setProfileOpen(true)}
+                className="mb-4 flex w-full items-center gap-3 rounded-3xl bg-brand-50 px-5 py-4 text-left transition hover:bg-brand-100"
+              >
+                <UserRound className="h-6 w-6 shrink-0 text-brand-600" />
+                <span className="flex-1">
+                  <span className="block text-base font-semibold text-brand-700">Tambahkan nama Anda</span>
+                  <span className="block text-sm text-brand-700/80">Agar sapaan di atas memakai nama panggilan Anda.</span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-brand-600" />
+              </button>
+            )}
+
             {localRecords.length > 0 && (
               <div className="mb-4 rounded-3xl bg-brand-50 p-5">
                 <p className="flex items-start gap-3 text-[15px] leading-relaxed text-brand-700">
