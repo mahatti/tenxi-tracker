@@ -23,6 +23,7 @@ import {
 import { formatDayLong, todayString } from "@/lib/bp";
 import { promptInstall, useInstallState } from "@/lib/pwa";
 import InstallHelp from "./InstallHelp";
+import { Avatar } from "./ui";
 
 export interface MenuActions {
   onInfo: () => void;
@@ -39,10 +40,12 @@ export interface MenuActions {
 export default function Header({
   name,
   email,
+  avatarUrl,
   actions,
 }: {
   name: string;
   email?: string;
+  avatarUrl?: string | null;
   actions: MenuActions;
 }) {
   const [open, setOpen] = useState(false);
@@ -104,9 +107,9 @@ export default function Header({
             aria-label="Menu akun"
             aria-expanded={open}
             aria-haspopup="menu"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-lg font-semibold text-brand-600 transition hover:bg-brand-100"
+            className="rounded-full transition hover:ring-4 hover:ring-brand-50"
           >
-            {(name || email || "?").charAt(0).toUpperCase()}
+            <Avatar url={avatarUrl} name={name || email || ""} />
           </button>
 
           {open && (
@@ -119,9 +122,7 @@ export default function Header({
                 onClick={() => pick(actions.onProfile)}
                 className="mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-cream"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-600">
-                  {(name || email || "?").charAt(0).toUpperCase()}
-                </span>
+                <Avatar url={avatarUrl} name={name || email || ""} className="h-10 w-10" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold text-ink">
                     {name || "Profil"}

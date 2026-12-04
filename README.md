@@ -40,7 +40,8 @@ TensiTrack bisa dipasang seperti aplikasi: menu akun → **Pasang di layar utama
 
 Data disimpan di tabel `readings` pada Supabase (Postgres) dan hanya bisa dibaca pemiliknya (Row Level Security).
 
-1. Supabase Dashboard → **SQL Editor** → jalankan isi `supabase/schema.sql`.
+1. Supabase Dashboard → **SQL Editor** → jalankan isi `supabase/schema.sql`, lalu `supabase/avatars.sql`
+   (penyimpanan foto profil).
 2. Salin `.env.example` menjadi `.env.local`, isi `NEXT_PUBLIC_SUPABASE_URL` dan
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Project Settings → API Keys). Jangan pakai secret/service_role key.
 3. Authentication → URL Configuration: pastikan **Site URL** / Redirect URLs berisi alamat aplikasi

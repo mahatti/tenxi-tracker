@@ -264,6 +264,7 @@ export default function Tracker({ user }: { user: User }) {
       <Header
         name={name}
         email={user.email}
+        avatarUrl={typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null}
         actions={{
           onInfo: () => setInfoOpen(true),
           onExport: handleExport,

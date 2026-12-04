@@ -169,3 +169,21 @@ export function CategoryPill({ className, children }: { className: string; child
     </span>
   );
 }
+
+/** Foto profil bulat; huruf awal nama jika belum ada foto atau foto gagal dimuat. */
+export function Avatar({ url, name, className = "h-11 w-11 text-lg" }: { url?: string | null; name: string; className?: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const showPhoto = !!url && failed !== url;
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 font-semibold text-brand-600 ${className}`}
+    >
+      {showPhoto ? (
+        // eslint-disable-next-line @next/next/no-img-element -- foto kecil dari Supabase Storage, tanpa optimasi Next
+        <img src={url} alt="" className="h-full w-full object-cover" onError={() => setFailed(url)} />
+      ) : (
+        (name || "?").charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}

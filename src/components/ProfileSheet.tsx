@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
-import { Check, LoaderCircle } from "lucide-react";
+import { Camera, Check, LoaderCircle, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { authError, displayName, NAME_MAX } from "@/lib/authErrors";
-import { btnPrimary, Modal, SheetHeader } from "./ui";
+import { avatarError, removeAvatar, uploadAvatar } from "@/lib/avatar";
+import { Avatar, btnPrimary, Modal, SheetHeader } from "./ui";
 
 const fieldCls = "block rounded-2xl bg-cream px-4 py-3 focus-within:ring-2 focus-within:ring-brand-600";
 const inputCls =
@@ -95,6 +96,39 @@ function ProfileForms({
   const [passStatus, setPassStatus] = useState<Status>({ kind: "idle" });
 
   const shown = displayName(user.email, name);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : null,
+  );
+  const [photoStatus, setPhotoStatus] = useState<Status>({ kind: "idle" });
+  const photoRef = useRef<HTMLInputElement>(null);
+
+  async function handlePhoto(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // agar foto yang sama bisa dipilih lagi
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      setPhotoStatus({ kind: "error", text: "Foto terlalu besar (maksimal 25 MB)." });
+      return;
+    }
+    setPhotoStatus({ kind: "busy" });
+    try {
+      setAvatarUrl(await uploadAvatar(user.id, file));
+      setPhotoStatus({ kind: "ok", text: "Foto profil disimpan." });
+    } catch (err) {
+      setPhotoStatus({ kind: "error", text: avatarError(err) });
+    }
+  }
+
+  async function deletePhoto() {
+    setPhotoStatus({ kind: "busy" });
+    try {
+      await removeAvatar(user.id);
+      setAvatarUrl(null);
+      setPhotoStatus({ kind: "ok", text: "Foto profil dihapus." });
+    } catch (err) {
+      setPhotoStatus({ kind: "error", text: avatarError(err) });
+    }
+  }
   const pendingEmail = user.new_email; // perubahan email yang menunggu konfirmasi
 
   async function saveName() {
@@ -144,14 +178,46 @@ function ProfileForms({
     <>
       <SheetHeader title="Profil" onClose={onClose} />
 
-      <div className="mb-4 flex items-center gap-4 px-1">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-brand-50 text-2xl font-semibold text-brand-600">
-          {(shown || "?").charAt(0).toUpperCase()}
-        </span>
+      <div className="mb-4 flex flex-col items-center gap-3 rounded-3xl bg-white p-5 text-center">
+        <div className="relative">
+          <Avatar url={avatarUrl} name={shown} className="h-24 w-24 text-4xl" />
+          {photoStatus.kind === "busy" && (
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-ink/40">
+              <LoaderCircle className="h-8 w-8 animate-spin text-white" />
+            </span>
+          )}
+        </div>
         <div className="min-w-0">
           <p className="truncate text-xl font-semibold text-ink">{shown || "Tanpa nama"}</p>
           <p className="truncate text-[15px] text-muted">{user.email}</p>
         </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            disabled={photoStatus.kind === "busy"}
+            onClick={() => photoRef.current?.click()}
+            className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-4 py-2 text-[15px] font-medium text-brand-700 transition hover:bg-brand-100 disabled:opacity-60"
+          >
+            <Camera className="h-5 w-5" /> {avatarUrl ? "Ganti foto" : "Tambah foto"}
+          </button>
+          {avatarUrl && (
+            <button
+              type="button"
+              disabled={photoStatus.kind === "busy"}
+              onClick={deletePhoto}
+              className="inline-flex items-center gap-2 rounded-full bg-cream px-4 py-2 text-[15px] font-medium text-[#a32d2d] transition hover:bg-cream-deep disabled:opacity-60"
+            >
+              <Trash2 className="h-5 w-5" /> Hapus foto
+            </button>
+          )}
+        </div>
+        <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
+        {photoStatus.kind === "error" && (
+          <p className="w-full rounded-2xl bg-[#fcebeb] px-4 py-3 text-left text-[15px] text-[#791f1f]">
+            {photoStatus.text}
+          </p>
+        )}
+        {photoStatus.kind === "ok" && <p className="text-[15px] text-brand-700">{photoStatus.text}</p>}
       </div>
 
       <div className="space-y-3">
